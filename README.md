@@ -18,10 +18,11 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - **T** near the marked building — rotate its room to rearrange ledges and open an alternate route
 - **E**, then click/tap a platform — erase it from the selected world sheet
 - **1 / 2 / 3** — switch Foreground, Construction, and Hidden sheets
-- Restore the two broken bridge spans by drawing across their dashed guides in Redraw mode.
+- On Level 1, restore both bridge spans by drawing across their dashed guides in Redraw mode.
 - Touch a checkpoint flag to save your respawn point; hazards and falls return you to the latest flag.
 - Level 1: restore two bridge spans, collect five glyphs, then reach its chronogate.
 - Level 2: restore three paper streets, fold all three creases, turn the apartments, collect five glyphs, then reach its chronogate.
+- Level 3: redraw four spans, fold three creases, turn the archive, erase two seals, recover five glyphs and three hidden archive glyphs, then reach its chronogate.
 - **☰** — open the menu; **↻** — restart the sector.
 
 The settings menu includes a reduced-motion option. The gameplay HUD tracks the
@@ -38,6 +39,9 @@ Its chronogate opens only after all glyphs are found and each redraw, fold, and
 rotation study is complete. Platforms on inactive sheets appear as faint guides
 and are not solid until their sheet is selected; erased structures return on
 restart.
+Level 3, **The Last Blueprint**, combines all five special abilities: redraw,
+fold, rotate, erase, and switch layers to recover three hidden archive glyphs.
+Its marked archive seals and every hidden archive are required to open the final gate.
 
 ## Project structure
 

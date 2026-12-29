@@ -47,6 +47,7 @@
   const maxDraftPlatforms = 6;
   const gravity = 1450;
   const rotatingRoom = { x: 700, y: 160, w: 300, h: 300, hingeX: 850, label: "THE TURNING ARCHIVE", rotated: false, everRotated: false, angle: 0 };
+  const erasedBuilding = { x: 0, y: 145, w: 260, h: 348, label: "THE ERASED HALL" };
   const level = {
     width: 1800,
     platforms: [
@@ -87,6 +88,7 @@
     { x: 305, y: 444, w: 100, label: "BRIDGE STUDY A", solved: false },
     { x: 775, y: 444, w: 90, label: "BRIDGE STUDY B", solved: false }
   ];
+  let erasePuzzles = [];
   let checkpoints = [
     { x: 875, y: 493, label: "FOUNDATION", activated: false },
     { x: 1380, y: 493, label: "SKYLINE", activated: false }
@@ -113,11 +115,13 @@
       glyphs: copyRows(glyphs),
       gate: { ...gate },
       redrawPuzzles: copyRows(redrawPuzzles),
+      erasePuzzles: [],
       checkpoints: copyRows(checkpoints),
       foldSections: copyRows(foldSections),
       hiddenAreas: copyRows(hiddenAreas),
       room: { x: 700, y: 160, w: 300, h: 300, hingeX: 850, label: "THE TURNING ARCHIVE" },
-      requirements: { redraw: false, fold: false, rotation: false }
+      building: { x: 0, y: 145, w: 260, h: 348, label: "THE ERASED HALL" },
+      requirements: { redraw: false, fold: false, rotation: false, erase: false, hidden: false }
     },
     2: {
       title: "THE FOLDER DISTRICT",
@@ -159,6 +163,7 @@
         { x: 1200, y: 444, w: 100, label: "FOLIO SPAN / II", solved: false },
         { x: 1825, y: 444, w: 110, label: "FOLDED WAY / III", solved: false }
       ],
+      erasePuzzles: [],
       checkpoints: [
         { x: 870, y: 493, label: "PAPER GATE", activated: false },
         { x: 1420, y: 493, label: "TURNING BLOCK", activated: false },
@@ -175,7 +180,73 @@
         { x: 1740, y: 160, w: 112, h: 141, glyphX: 1796, glyphY: 233, symbol: "✦", revealed: false, collected: false }
       ],
       room: { x: 530, y: 145, w: 340, h: 320, hingeX: 700, label: "ROTATING APARTMENTS" },
-      requirements: { redraw: true, fold: true, rotation: true }
+      building: { x: 0, y: 145, w: 260, h: 348, label: "THE ERASED HALL" },
+      requirements: { redraw: true, fold: true, rotation: true, erase: false, hidden: false }
+    },
+    3: {
+      title: "THE LAST BLUEPRINT",
+      description: "Restore four broken spans, fold three creases, rotate the archive, erase both seals, then change to the Hidden sheet and recover every archive glyph.",
+      completion: "The last lines align. Every hidden room and erased wall has found its place.",
+      width: 2200,
+      spawn: { x: 48, y: 447 },
+      platforms: [
+        { x: 0, y: 493, w: 2200, h: 67, base: true, layer: "shared" },
+        { x: 125, y: 415, w: 135, h: 15, layer: "foreground" },
+        { x: 340, y: 345, w: 135, h: 15, layer: "foreground" },
+        { x: 550, y: 413, w: 90, h: 12, roomId: "archive", homeX: 550, homeY: 413, layer: "construction" },
+        { x: 655, y: 333, w: 90, h: 12, roomId: "archive", homeX: 655, homeY: 333, layer: "construction" },
+        { x: 760, y: 253, w: 90, h: 12, roomId: "archive", homeX: 760, homeY: 253, layer: "construction" },
+        { x: 830, y: 415, w: 90, h: 14, erasePuzzleId: "west-seal", layer: "foreground" },
+        { x: 955, y: 335, w: 90, h: 14, erasePuzzleId: "east-seal", layer: "construction" },
+        { x: 1260, y: 345, w: 140, h: 15, layer: "foreground" },
+        { x: 1480, y: 415, w: 140, h: 15, layer: "foreground" },
+        { x: 1710, y: 345, w: 140, h: 15, layer: "foreground" },
+        { x: 1985, y: 275, w: 145, h: 15, layer: "foreground" }
+      ],
+      hazards: [
+        { x: 280, y: 477, w: 70, h: 16 },
+        { x: 500, y: 477, w: 70, h: 16 },
+        { x: 920, y: 477, w: 70, h: 16 },
+        { x: 1280, y: 477, w: 70, h: 16 },
+        { x: 1560, y: 477, w: 70, h: 16 },
+        { x: 1930, y: 477, w: 70, h: 16 }
+      ],
+      glyphs: [
+        { x: 200, y: 380, symbol: "◇", collected: false, layer: "foreground" },
+        { x: 415, y: 310, symbol: "⌁", collected: false, layer: "foreground" },
+        { x: 700, y: 218, symbol: "✳", collected: false, layer: "foreground" },
+        { x: 1370, y: 310, symbol: "⌖", collected: false, layer: "foreground" },
+        { x: 1800, y: 310, symbol: "✣", collected: false, layer: "foreground" }
+      ],
+      gate: { x: 2110, y: 340, w: 46, h: 69 },
+      redrawPuzzles: [
+        { x: 265, y: 444, w: 105, label: "LAST SPAN / I", solved: false },
+        { x: 900, y: 444, w: 110, label: "LAST SPAN / II", solved: false },
+        { x: 1260, y: 444, w: 110, label: "LAST SPAN / III", solved: false },
+        { x: 1905, y: 444, w: 110, label: "LAST SPAN / IV", solved: false }
+      ],
+      erasePuzzles: [
+        { id: "west-seal", x: 822, y: 408, w: 108, layer: "foreground", label: "WEST SEAL", solved: false },
+        { id: "east-seal", x: 947, y: 328, w: 108, layer: "construction", label: "EAST SEAL", solved: false }
+      ],
+      checkpoints: [
+        { x: 855, y: 493, label: "GHOST QUARTER", activated: false },
+        { x: 1430, y: 493, label: "ARCHIVE CROSSING", activated: false },
+        { x: 1880, y: 493, label: "FINAL FOLIO", activated: false }
+      ],
+      foldSections: [
+        { anchorX: 450, cutoffX: 1000, shift: -100, hiddenArea: 0, folded: false },
+        { anchorX: 1080, cutoffX: 1380, shift: -120, hiddenArea: 1, folded: false },
+        { anchorX: 1600, cutoffX: 1650, shift: -100, hiddenArea: 2, folded: false }
+      ],
+      hiddenAreas: [
+        { x: 690, y: 182, w: 118, h: 152, glyphX: 749, glyphY: 301, symbol: "✧", revealed: false, collected: false },
+        { x: 1435, y: 170, w: 118, h: 152, glyphX: 1494, glyphY: 289, symbol: "✥", revealed: false, collected: false },
+        { x: 1850, y: 150, w: 118, h: 152, glyphX: 1909, glyphY: 269, symbol: "✦", revealed: false, collected: false }
+      ],
+      room: { x: 540, y: 145, w: 360, h: 320, hingeX: 720, label: "THE LAST APARTMENTS" },
+      building: { x: 800, y: 145, w: 270, h: 348, label: "THE ERASED HALL" },
+      requirements: { redraw: true, fold: true, rotation: true, erase: true, hidden: true }
     }
   };
   let originalWorldX = new Map();
@@ -228,17 +299,21 @@
     glyphs.splice(0, glyphs.length, ...copyRows(definition.glyphs));
     Object.assign(gate, definition.gate);
     redrawPuzzles = copyRows(definition.redrawPuzzles);
+    erasePuzzles = copyRows(definition.erasePuzzles);
     checkpoints = copyRows(definition.checkpoints);
     foldSections = copyRows(definition.foldSections);
     hiddenAreas = copyRows(definition.hiddenAreas);
     Object.assign(rotatingRoom, definition.room, { rotated: false, everRotated: false, angle: 0 });
+    Object.assign(erasedBuilding, definition.building);
     spawnPoint = { ...definition.spawn };
     floorPlatform = platforms.find(platform => platform.base);
     originalWorldX = new Map(
-      [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles].map(object => [object, object.x])
+      [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles, ...erasePuzzles, erasedBuilding]
+        .map(object => [object, object.x])
     );
     originalWorldY = new Map(
-      [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles].map(object => [object, object.y])
+      [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles, ...erasePuzzles, erasedBuilding]
+        .map(object => [object, object.y])
     );
     originalHiddenX = new Map(hiddenAreas.map(area => [area, { x: area.x, glyphX: area.glyphX }]));
     originalLevelWidth = level.width;
@@ -275,6 +350,7 @@
     activeCheckpoint = -1;
     checkpoints.forEach(checkpoint => { checkpoint.activated = false; });
     redrawPuzzles.forEach(puzzle => { puzzle.solved = false; });
+    erasePuzzles.forEach(puzzle => { puzzle.solved = false; });
     glyphs.forEach(glyph => { glyph.collected = false; });
     for (let i = platforms.length - 1; i >= 0; i--) {
       if (platforms[i].custom || platforms[i].hiddenAreaPlatform) platforms.splice(i, 1);
@@ -464,7 +540,7 @@
         Math.hypot(player.x + player.w / 2 - area.glyphX, player.y + player.h / 2 - area.glyphY) < 30) {
         area.collected = true;
         spawnDraftBurst(area.glyphX, area.glyphY, 18);
-        showToast("HIDDEN FOLIO FOUND · " + area.symbol);
+        showToast((selectedLevel === 3 ? "HIDDEN ARCHIVE FOUND · " : "HIDDEN FOLIO FOUND · ") + area.symbol);
       }
     }
     if (isExitOpen() &&
@@ -621,7 +697,9 @@
     return glyphs.every(glyph => glyph.collected) &&
       (!requirements.redraw || redrawPuzzles.every(puzzle => puzzle.solved)) &&
       (!requirements.fold || foldSections.every(section => section.folded)) &&
-      (!requirements.rotation || rotatingRoom.everRotated);
+      (!requirements.rotation || rotatingRoom.everRotated) &&
+      (!requirements.erase || erasePuzzles.every(puzzle => puzzle.solved)) &&
+      (!requirements.hidden || hiddenAreas.every(area => area.collected));
   }
 
   function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -638,7 +716,8 @@
     const requirements = levelDefinitions[selectedLevel].requirements;
     objectiveTitle.textContent = isExitOpen()
       ? "Reach the chronogate"
-      : selectedLevel === 2 ? "Align the Folder District" : "Recover the five glyphs";
+      : selectedLevel === 3 ? "Reconstruct the last blueprint"
+        : selectedLevel === 2 ? "Align the Folder District" : "Recover the five glyphs";
     const progress = [`${found}/${glyphs.length} glyphs`];
     if (requirements.redraw) {
       progress.push(`${redrawPuzzles.filter(puzzle => puzzle.solved).length}/${redrawPuzzles.length} spans`);
@@ -648,6 +727,12 @@
     }
     if (requirements.rotation) {
       progress.push(rotatingRoom.everRotated ? "apartments turned" : "apartments unturned");
+    }
+    if (requirements.erase) {
+      progress.push(`${erasePuzzles.filter(puzzle => puzzle.solved).length}/${erasePuzzles.length} seals`);
+    }
+    if (requirements.hidden) {
+      progress.push(`${hiddenAreas.filter(area => area.collected).length}/${hiddenAreas.length} archives`);
     }
     objectiveStatus.textContent = isExitOpen()
       ? "All studies complete · chronogate open"
@@ -702,7 +787,9 @@
       draftStart = null;
       draftCurrent = null;
       canvas.classList.remove("draft-mode");
-      draftHint.textContent = "ERASER MODE · CLICK A PLATFORM ON THIS SHEET";
+      draftHint.textContent = selectedLevel === 3
+        ? "ERASER MODE · CLICK A MARKED ARCHIVE SEAL"
+        : "ERASER MODE · CLICK A PLATFORM ON THIS SHEET";
       draftHint.classList.add("visible");
     } else {
       canvas.classList.remove("erase-mode");
@@ -731,13 +818,18 @@
       return;
     }
     target.erased = true;
+    let erasedSeal = null;
+    if (target.erasePuzzleId) {
+      erasedSeal = erasePuzzles.find(puzzle => puzzle.id === target.erasePuzzleId) || null;
+      if (erasedSeal) erasedSeal.solved = true;
+    }
     if (target.puzzleId) {
       const puzzle = redrawPuzzles.find(candidate => candidate.label === target.puzzleId);
       if (puzzle) puzzle.solved = false;
     }
     spawnDraftBurst(point.x, point.y, 12);
     updateHud();
-    showToast("STRUCTURE ERASED");
+    showToast(erasedSeal ? erasedSeal.label + " ERASED · ARCHIVE UNSEALED" : "STRUCTURE ERASED");
   }
 
   function pointerToWorld(event) {
@@ -827,7 +919,9 @@
       return;
     }
 
-    const worldObjects = [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles];
+    const worldObjects = [
+      ...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles, ...erasePuzzles, erasedBuilding
+    ];
     for (const object of worldObjects) {
       if (object.x >= section.cutoffX) object.x += section.shift;
     }
@@ -850,7 +944,9 @@
     updateCamera(fixedStep * 2);
     spawnDraftBurst(section.anchorX, 360, 28);
     updateHud();
-    showToast("WORLD FOLDED · HIDDEN FOLIO REVEALED");
+    showToast(selectedLevel === 3
+      ? "WORLD FOLDED · HIDDEN ARCHIVE REVEALED"
+      : "WORLD FOLDED · HIDDEN FOLIO REVEALED");
   }
 
   function draw() {
@@ -866,6 +962,7 @@
     ctx.translate(-cameraX, 0);
     drawBlueprintBackdrop();
     drawUnfinishedCity();
+    drawErasedBuilding();
     drawFolderStreets();
     drawRotatingRoom();
     drawRotationMarker();
@@ -873,6 +970,7 @@
     drawRedrawPuzzles();
     drawHiddenAreas();
     drawPlatforms();
+    drawErasePuzzles();
     drawDraftPreview();
     drawHazards();
     drawCheckpoints();
@@ -1015,6 +1113,79 @@
     ctx.fillStyle = "rgba(189, 91, 60, .65)";
     ctx.font = "8px 'DM Mono', monospace";
     ctx.fillText("UNFINISHED / NO. 01", 1082, 120);
+    ctx.restore();
+  }
+
+  function drawErasedBuilding() {
+    if (selectedLevel !== 3) return;
+    const { x, y, w, h, label } = erasedBuilding;
+    ctx.save();
+    ctx.fillStyle = "rgba(120, 138, 112, .035)";
+    ctx.strokeStyle = "rgba(56, 55, 47, .38)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    ctx.lineTo(x, y + 34);
+    ctx.lineTo(x + 34, y + 22);
+    ctx.lineTo(x + 62, y + 35);
+    ctx.lineTo(x + 94, y + 12);
+    ctx.lineTo(x + 120, y + 31);
+    ctx.lineTo(x + w, y + 31);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    for (let floor = y + 73; floor < y + h; floor += 42) {
+      ctx.beginPath();
+      ctx.moveTo(x + 8, floor);
+      ctx.lineTo(x + w - 8, floor);
+      ctx.stroke();
+      for (let windowX = x + 17; windowX < x + w - 15; windowX += 27) {
+        ctx.strokeRect(windowX, floor + 9, 10, 17);
+      }
+    }
+    ctx.fillStyle = colors.paper;
+    ctx.fillRect(x + 116, y + 44, 34, h - 54);
+    ctx.strokeStyle = "rgba(189, 91, 60, .58)";
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.moveTo(x + 112, y + 44);
+    ctx.lineTo(x + 112, y + h - 8);
+    ctx.moveTo(x + 154, y + 44);
+    ctx.lineTo(x + 154, y + h - 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = colors.orange;
+    ctx.font = "8px 'DM Mono', monospace";
+    ctx.fillText(label + " / E TO UNSEAL", x + 5, y + 15);
+    ctx.restore();
+  }
+
+  function drawErasePuzzles() {
+    if (!erasePuzzles.length) return;
+    ctx.save();
+    for (const puzzle of erasePuzzles) {
+      ctx.globalAlpha = activeLayer === puzzle.layer ? 1 : .22;
+      ctx.strokeStyle = puzzle.solved ? colors.sage : colors.orange;
+      ctx.fillStyle = puzzle.solved ? colors.sage : colors.orange;
+      ctx.lineWidth = 1;
+      if (!puzzle.solved) ctx.setLineDash([3, 4]);
+      ctx.strokeRect(puzzle.x, puzzle.y, puzzle.w, 20);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(puzzle.x + 5, puzzle.y + 5);
+      ctx.lineTo(puzzle.x + 15, puzzle.y + 15);
+      ctx.moveTo(puzzle.x + 15, puzzle.y + 5);
+      ctx.lineTo(puzzle.x + 5, puzzle.y + 15);
+      ctx.stroke();
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText(
+        puzzle.solved ? puzzle.label + " / OPEN" : puzzle.label + " / E · " + puzzle.layer.toUpperCase(),
+        puzzle.x + 21,
+        puzzle.y + 14
+      );
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
   }
 
@@ -1229,7 +1400,7 @@
       ctx.stroke();
       ctx.fillStyle = colors.sage;
       ctx.font = "8px 'DM Mono', monospace";
-      ctx.fillText("HIDDEN FOLIO", area.x + 10, area.y + area.h + 12);
+      ctx.fillText(selectedLevel === 3 ? "HIDDEN ARCHIVE" : "HIDDEN FOLIO", area.x + 10, area.y + area.h + 12);
 
       if (!area.collected) {
         const bob = reducedMotion ? 0 : Math.sin(sceneTime * 2.2 + area.glyphX) * 3;
@@ -1546,6 +1717,7 @@
   continueButton.addEventListener("click", continueGame);
   document.querySelector("#level-one").addEventListener("click", () => startLevel(1));
   document.querySelector("#level-two").addEventListener("click", () => startLevel(2));
+  document.querySelector("#level-three").addEventListener("click", () => startLevel(3));
   document.querySelectorAll("[data-open-screen]").forEach(button => {
     button.addEventListener("click", () => showMenu(button.dataset.openScreen));
   });
