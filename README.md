@@ -17,7 +17,8 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - **☰** — open the menu; **↻** — restart the sector.
 
 The settings menu includes a reduced-motion option. The gameplay HUD tracks the
-current objective, collected glyphs, jump, and rewind charge.
+current objective, collected glyphs, jump, and rewind charge. The camera eases
+along the wider level while keeping the blueprint grid and HUD in place.
 
 ## Project structure
 

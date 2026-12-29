@@ -38,24 +38,34 @@
   const fixedStep = 1 / 60;
   const maxFrameDelta = 0.1;
   const gravity = 1450;
-  const platforms = [
-    { x: 0, y: 493, w: 1000, h: 67, base: true },
-    { x: 135, y: 415, w: 155, h: 15 },
-    { x: 355, y: 339, w: 165, h: 15 },
-    { x: 624, y: 263, w: 157, h: 15 },
-    { x: 830, y: 399, w: 105, h: 15 }
-  ];
-  const hazards = [
-    { x: 322, y: 477, w: 66, h: 16 },
-    { x: 548, y: 477, w: 72, h: 16 },
-    { x: 785, y: 477, w: 62, h: 16 }
-  ];
-  const glyphs = [
-    { x: 220, y: 380, symbol: "◇", collected: false },
-    { x: 438, y: 304, symbol: "⌁", collected: false },
-    { x: 695, y: 228, symbol: "✳", collected: false }
-  ];
-  const gate = { x: 875, y: 330, w: 46, h: 69 };
+  const level = {
+    width: 1800,
+    platforms: [
+      { x: 0, y: 493, w: 1800, h: 67, base: true },
+      { x: 135, y: 415, w: 155, h: 15 },
+      { x: 355, y: 339, w: 165, h: 15 },
+      { x: 624, y: 263, w: 157, h: 15 },
+      { x: 830, y: 399, w: 105, h: 15 },
+      { x: 1008, y: 415, w: 145, h: 15 },
+      { x: 1200, y: 339, w: 155, h: 15 },
+      { x: 1420, y: 263, w: 160, h: 15 },
+      { x: 1630, y: 399, w: 120, h: 15 }
+    ],
+    hazards: [
+      { x: 322, y: 477, w: 66, h: 16 },
+      { x: 548, y: 477, w: 72, h: 16 },
+      { x: 785, y: 477, w: 62, h: 16 },
+      { x: 1158, y: 477, w: 54, h: 16 },
+      { x: 1570, y: 477, w: 52, h: 16 }
+    ],
+    glyphs: [
+      { x: 220, y: 380, symbol: "◇", collected: false },
+      { x: 438, y: 304, symbol: "⌁", collected: false },
+      { x: 695, y: 228, symbol: "✳", collected: false }
+    ],
+    gate: { x: 1665, y: 330, w: 46, h: 69 }
+  };
+  const { platforms, hazards, glyphs, gate } = level;
   const keys = new Set();
   const history = [];
   const historySeconds = 3.2;
@@ -79,6 +89,7 @@
   let currentScreen = "home";
   let toastTimer = 0;
   let sceneTime = 0;
+  let cameraX = 0;
 
   function reset() {
     player.x = 48;
@@ -89,6 +100,7 @@
     player.facing = 1;
     player.jumpBuffer = 0;
     player.coyoteTimer = 0;
+    cameraX = 0;
     glyphs.forEach(glyph => { glyph.collected = false; });
     history.length = 0;
     traces.length = 0;
@@ -179,6 +191,7 @@
       }
       traces.push({ x: player.x + player.w / 2, y: player.y + player.h, life: .28 });
       if (charge <= 0 || history.length <= 1) rewinding = false;
+      updateCamera(dt);
       return;
     }
 
@@ -207,8 +220,8 @@
     if (nextX < 9) {
       player.x = 9;
       player.vx = Math.max(0, player.vx);
-    } else if (nextX > W - player.w - 9) {
-      player.x = W - player.w - 9;
+    } else if (nextX > level.width - player.w - 9) {
+      player.x = level.width - player.w - 9;
       player.vx = Math.min(0, player.vx);
     } else {
       player.x = nextX;
@@ -260,6 +273,8 @@
       player.coyoteTimer = 0;
     }
 
+    updateCamera(dt);
+
     if (!rewinding) {
       history.push(snapshot());
       const maxFrames = Math.ceil(historySeconds * 60);
@@ -269,6 +284,13 @@
       traces[i].life -= dt;
       if (traces[i].life <= 0) traces.splice(i, 1);
     }
+  }
+
+  function updateCamera(dt) {
+    const maxCameraX = Math.max(0, level.width - W);
+    const targetX = Math.max(0, Math.min(maxCameraX, player.x + player.w / 2 - W * .42));
+    cameraX += (targetX - cameraX) * (1 - Math.exp(-8 * dt));
+    if (Math.abs(targetX - cameraX) < .05) cameraX = targetX;
   }
 
   function win() {
@@ -323,6 +345,8 @@
     ctx.fillRect(0, 0, W, H);
     drawBlueprintGrid();
     drawStars();
+    ctx.save();
+    ctx.translate(-cameraX, 0);
     drawBlueprintBackdrop();
     drawPlatforms();
     drawHazards();
@@ -330,6 +354,7 @@
     drawGlyphs();
     drawTraces();
     drawPlayer();
+    ctx.restore();
     drawForegroundMarks();
   }
 
@@ -359,33 +384,40 @@
     ctx.save();
     ctx.strokeStyle = "rgba(56, 55, 47, .34)";
     ctx.lineWidth = 1;
-    const towers = [
-      [67, 340, 90, 153], [302, 196, 74, 297], [542, 269, 88, 224],
-      [810, 166, 105, 327], [918, 328, 47, 165]
-    ];
-    for (const [x, y, w, h] of towers) {
-      ctx.strokeRect(x, y, w, h);
-      ctx.strokeStyle = "rgba(56, 55, 47, .16)";
-      ctx.strokeRect(x + 1.5, y - .8, w - 1, h + 1);
-      ctx.strokeStyle = "rgba(56, 55, 47, .34)";
-      ctx.beginPath();
-      ctx.moveTo(x, y + 22); ctx.lineTo(x + w, y + 22);
-      for (let px = x + 12; px < x + w; px += 20) {
-        ctx.moveTo(px, y + 32); ctx.lineTo(px, y + h - 8);
+    const towerStudies = [0, 950].map(offset => ({
+      offset,
+      towers: [
+        [67, 340, 90, 153], [302, 196, 74, 297], [542, 269, 88, 224],
+        [810, 166, 105, 327], [918, 328, 47, 165]
+      ]
+    }));
+    for (const study of towerStudies) {
+      for (const [localX, y, w, h] of study.towers) {
+        const x = localX + study.offset;
+        if (x > level.width) continue;
+        ctx.strokeRect(x, y, w, h);
+        ctx.strokeStyle = "rgba(56, 55, 47, .16)";
+        ctx.strokeRect(x + 1.5, y - .8, w - 1, h + 1);
+        ctx.strokeStyle = "rgba(56, 55, 47, .34)";
+        ctx.beginPath();
+        ctx.moveTo(x, y + 22); ctx.lineTo(x + w, y + 22);
+        for (let px = x + 12; px < x + w; px += 20) {
+          ctx.moveTo(px, y + 32); ctx.lineTo(px, y + h - 8);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(56, 55, 47, .18)";
+        ctx.beginPath(); ctx.moveTo(x - 20, y + h); ctx.lineTo(x + w + 20, y + h); ctx.stroke();
+        ctx.strokeStyle = "rgba(56, 55, 47, .34)";
       }
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(56, 55, 47, .18)";
-      ctx.beginPath(); ctx.moveTo(x - 20, y + h); ctx.lineTo(x + w + 20, y + h); ctx.stroke();
-      ctx.strokeStyle = "rgba(56, 55, 47, .34)";
+      ctx.fillStyle = "rgba(56, 55, 47, .62)";
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText("ELEVATION  /  -07.04", study.offset + 26, 30);
+      ctx.fillText("CHRONO-FIELD  /  ACTIVE", study.offset + 831, 30);
     }
     ctx.strokeStyle = "rgba(189, 91, 60, .4)";
     ctx.setLineDash([2, 8]);
-    ctx.beginPath(); ctx.moveTo(0, 360); ctx.lineTo(1000, 360); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 360); ctx.lineTo(level.width, 360); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(56, 55, 47, .62)";
-    ctx.font = "8px 'DM Mono', monospace";
-    ctx.fillText("ELEVATION  /  -07.04", 26, 30);
-    ctx.fillText("CHRONO-FIELD  /  ACTIVE", 831, 30);
     ctx.restore();
   }
 
