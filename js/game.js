@@ -290,15 +290,29 @@
   let footstepTimer = 0;
   let ambientTimer = 0;
   let gateHintTimer = 0;
+  let mapDiscoveryTimer = 0;
   let draftMode = false;
   let eraseMode = false;
   let draftStart = null;
   let draftCurrent = null;
   let activeLayer = "foreground";
-  let progression = { unlockedLevel: 1, completedLevels: [] };
+  let progression = { unlockedLevel: 1, completedLevels: [], journals: {} };
   let progressionLoadFailed = false;
+  let progressionNeedsMigration = false;
   let sketchbookLevel = 1;
   let sketchbookTab = "glyphs";
+  let journalFocus = null;
+  const storyClueCatalog = [
+    { id: "origin", title: "The first line", text: "The city is not broken. It is unfinished; every missing stroke is an invitation." },
+    { id: "glyph-memory", title: "Glyph memory", text: "A glyph is a small anchor. It keeps one fragment of the blueprint from drifting away." },
+    { id: "checkpoint", title: "Pinned to the page", text: "A checkpoint holds the page steady when the chronograph pulls the world apart." },
+    { id: "redrawn-line", title: "A bridge remembers", text: "A drawn line is not a copy of the old road. It is a promise that the route can exist again." },
+    { id: "folded-path", title: "Distance, folded", text: "The paper remembers paths that distance tried to hide." },
+    { id: "turning-room", title: "Two orientations", text: "The apartments turn because the blueprint carries two possible orientations at once." },
+    { id: "erased-lines", title: "The deliberate absence", text: "Some lines were erased on purpose. The blank space is part of the archive." },
+    { id: "hidden-archive", title: "Beyond the visible city", text: "Hidden folios preserve the last draft outside the city that can still be seen." },
+    { id: "chronogate", title: "The chronogate", text: "The gate opens only when the page's required studies agree with one another." }
+  ];
 
   function configureLevel(levelNumber) {
     const definition = levelDefinitions[levelNumber];
@@ -341,7 +355,7 @@
   function loadProgression() {
     try {
       const saved = window.localStorage.getItem(progressionKey);
-      if (saved === null) return { unlockedLevel: 1, completedLevels: [] };
+      if (saved === null) return { unlockedLevel: 1, completedLevels: [], journals: {} };
       const parsed = JSON.parse(saved);
       if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.completedLevels)) {
         throw new TypeError("Saved progression has an invalid shape.");
@@ -353,15 +367,104 @@
         throw new TypeError("Saved progression has an invalid unlock level.");
       }
       const completedUnlock = Math.min(3, Math.max(1, ...completedLevels) + (completedLevels.length ? 1 : 0));
+      if (parsed.journals !== undefined &&
+        (!parsed.journals || typeof parsed.journals !== "object" || Array.isArray(parsed.journals))) {
+        throw new TypeError("Saved journal records have an invalid shape.");
+      }
+      const journals = {};
+      for (let number = 1; number <= 3; number++) {
+        const savedJournal = parsed.journals && parsed.journals[number];
+        if (savedJournal === undefined) continue;
+        if (!savedJournal || typeof savedJournal !== "object" || Array.isArray(savedJournal)) {
+          throw new TypeError(`Saved journal ${number} has an invalid shape.`);
+        }
+        journals[number] = {};
+        for (const section of ["locations", "puzzles", "clues"]) {
+          const entries = savedJournal[section] === undefined ? [] : savedJournal[section];
+          if (!Array.isArray(entries) || entries.some(entry => typeof entry !== "string")) {
+            throw new TypeError(`Saved journal ${number} has invalid ${section} entries.`);
+          }
+          journals[number][section] = [...new Set(entries)];
+        }
+      }
+      for (const number of completedLevels) {
+        const definition = levelDefinitions[number];
+        const journal = journals[number] || { locations: [], puzzles: [], clues: [] };
+        journals[number] = journal;
+        const add = (section, entry) => {
+          if (journal[section].includes(entry)) return;
+          journal[section].push(entry);
+          progressionNeedsMigration = true;
+        };
+        add("locations", "origin");
+        add("locations", "gate");
+        add("clues", "origin");
+        add("clues", "glyph-memory");
+        add("clues", "chronogate");
+        definition.glyphs.forEach((glyph, index) => add("locations", `glyph:${index}`));
+        if (definition.requirements.redraw) {
+          definition.redrawPuzzles.forEach((puzzle, index) => {
+            add("locations", `span:${index}`);
+            add("puzzles", `redraw:${index}`);
+          });
+          add("clues", "redrawn-line");
+        }
+        if (definition.requirements.fold) {
+          definition.foldSections.forEach((section, index) => {
+            add("locations", `fold:${index}`);
+            add("puzzles", `fold:${index}`);
+            add("locations", `archive:${section.hiddenArea}`);
+          });
+          add("clues", "folded-path");
+          add("clues", "hidden-archive");
+        }
+        if (definition.requirements.rotation) {
+          add("locations", "room");
+          add("puzzles", "rotation");
+          add("clues", "turning-room");
+        }
+        if (definition.requirements.erase) {
+          definition.erasePuzzles.forEach((puzzle, index) => {
+            add("locations", `seal:${index}`);
+            add("puzzles", `erase:${index}`);
+          });
+          add("clues", "erased-lines");
+        }
+        if (definition.requirements.hidden) {
+          definition.hiddenAreas.forEach((area, index) => add("puzzles", `archive:${index}`));
+        }
+      }
       return {
         unlockedLevel: Math.max(parsed.unlockedLevel, completedUnlock),
-        completedLevels
+        completedLevels,
+        journals
       };
     } catch (error) {
       progressionLoadFailed = true;
       console.error("Could not load saved chapter progression.", error);
-      return { unlockedLevel: 1, completedLevels: [] };
+      return { unlockedLevel: 1, completedLevels: [], journals: {} };
     }
+  }
+
+  function getJournal(levelNumber) {
+    if (!progression.journals) progression.journals = {};
+    if (!progression.journals[levelNumber]) {
+      progression.journals[levelNumber] = { locations: [], puzzles: [], clues: [] };
+    }
+    return progression.journals[levelNumber];
+  }
+
+  function recordJournal(levelNumber, section, entry) {
+    if (!Number.isInteger(levelNumber) || levelNumber < 1 || levelNumber > 3 ||
+      !["locations", "puzzles", "clues"].includes(section) || typeof entry !== "string" || !entry) {
+      throw new TypeError("Invalid journal record.");
+    }
+    const records = getJournal(levelNumber)[section];
+    if (records.includes(entry)) return false;
+    records.push(entry);
+    saveProgression();
+    if (currentScreen === "sketchbook" && sketchbookLevel === levelNumber) renderSketchbook();
+    return true;
   }
 
   function saveProgression() {
@@ -409,6 +512,7 @@
     footstepTimer = 0;
     ambientTimer = 0;
     gateHintTimer = 0;
+    mapDiscoveryTimer = 0;
     draftMode = false;
     eraseMode = false;
     draftStart = null;
@@ -473,6 +577,8 @@
 
   function startNewGame() {
     reset();
+    recordJournal(selectedLevel, "locations", "origin");
+    recordJournal(selectedLevel, "clues", "origin");
     launchGame();
   }
 
@@ -608,11 +714,19 @@
     }
 
     activateCheckpoint();
+    mapDiscoveryTimer -= dt;
+    if (mapDiscoveryTimer <= 0) {
+      mapDiscoveryTimer = .2;
+      discoverNearbyMapLocations();
+    }
 
     for (const glyph of glyphs) {
       if (glyph.layer === activeLayer && !glyph.collected &&
         Math.hypot(player.x + player.w / 2 - glyph.x, player.y + player.h / 2 - glyph.y) < 31) {
         glyph.collected = true;
+        const glyphIndex = glyphs.indexOf(glyph);
+        recordJournal(selectedLevel, "locations", `glyph:${glyphIndex}`);
+        recordJournal(selectedLevel, "clues", "glyph-memory");
         spawnDraftBurst(glyph.x, glyph.y, 22);
         showToast("GLYPH RECOVERED · " + glyph.symbol);
       }
@@ -621,12 +735,19 @@
       if (activeLayer === "hidden" && area.revealed && !area.collected &&
         Math.hypot(player.x + player.w / 2 - area.glyphX, player.y + player.h / 2 - area.glyphY) < 30) {
         area.collected = true;
+        const archiveIndex = hiddenAreas.indexOf(area);
+        recordJournal(selectedLevel, "locations", `archive:${archiveIndex}`);
+        if (levelDefinitions[selectedLevel].requirements.hidden) {
+          recordJournal(selectedLevel, "puzzles", `archive:${archiveIndex}`);
+        }
         spawnDraftBurst(area.glyphX, area.glyphY, 18);
         showToast((selectedLevel === 3 ? "HIDDEN ARCHIVE FOUND · " : "HIDDEN FOLIO FOUND · ") + area.symbol);
       }
     }
     const touchingGate = rectsOverlap(player.x, player.y, player.w, player.h, gate.x, gate.y, gate.w, gate.h);
     if (touchingGate) {
+      recordJournal(selectedLevel, "locations", "gate");
+      recordJournal(selectedLevel, "clues", "chronogate");
       if (isExitOpen()) {
         win();
       } else if (gateHintTimer <= 0) {
@@ -751,7 +872,12 @@
     }
 
     rotatingRoom.rotated = !rotatingRoom.rotated;
-    if (rotatingRoom.rotated) rotatingRoom.everRotated = true;
+    if (rotatingRoom.rotated) {
+      rotatingRoom.everRotated = true;
+      recordJournal(selectedLevel, "locations", "room");
+      recordJournal(selectedLevel, "puzzles", "rotation");
+      recordJournal(selectedLevel, "clues", "turning-room");
+    }
     const centerX = rotatingRoom.x + rotatingRoom.w / 2;
     const centerY = rotatingRoom.y + rotatingRoom.h / 2;
     for (const platform of platforms) {
@@ -853,6 +979,223 @@
     if (requirements.erase) return "Select each seal's sheet, press E, then click the marked structure.";
     if (requirements.hidden) return "Switch to the Hidden sheet (3) and search the revealed folios.";
     return "Collect all five glyphs, then follow the orange mark to the chronogate.";
+  }
+
+  function getMapMarkers(levelNumber) {
+    const definition = levelDefinitions[levelNumber];
+    const isCurrentRun = levelNumber === selectedLevel;
+    const levelGlyphs = isCurrentRun ? glyphs : definition.glyphs;
+    const levelCheckpoints = isCurrentRun ? checkpoints : definition.checkpoints;
+    const levelRedraw = isCurrentRun ? redrawPuzzles : definition.redrawPuzzles;
+    const levelFolds = isCurrentRun ? foldSections : definition.foldSections;
+    const levelErases = isCurrentRun ? erasePuzzles : definition.erasePuzzles;
+    const levelArchives = isCurrentRun ? hiddenAreas : definition.hiddenAreas;
+    const markers = [{ id: "origin", label: "STARTING FOLIO", x: definition.spawn.x, kind: "origin" }];
+    levelGlyphs.forEach((glyph, index) => markers.push({
+      id: `glyph:${index}`, label: `GLYPH 0${index + 1}`, x: glyph.x, kind: "glyph"
+    }));
+    levelCheckpoints.forEach((checkpoint, index) => markers.push({
+      id: `checkpoint:${index}`, label: checkpoint.label, x: checkpoint.x, kind: "checkpoint"
+    }));
+    levelRedraw.forEach((puzzle, index) => markers.push({
+      id: `span:${index}`, label: puzzle.label, x: puzzle.x + puzzle.w / 2, kind: "span"
+    }));
+    levelFolds.forEach((section, index) => markers.push({
+      id: `fold:${index}`, label: `FOLD CREASE 0${index + 1}`, x: section.anchorX, kind: "fold"
+    }));
+    if (definition.requirements.rotation) {
+      const room = isCurrentRun ? rotatingRoom : definition.room;
+      markers.push({ id: "room", label: room.label, x: room.hingeX, kind: "room" });
+    }
+    levelErases.forEach((seal, index) => markers.push({
+      id: `seal:${index}`, label: seal.label, x: seal.x + seal.w / 2, kind: "seal"
+    }));
+    levelArchives.forEach((area, index) => markers.push({
+      id: `archive:${index}`,
+      label: `${definition.requirements.hidden ? "ARCHIVE" : "HIDDEN FOLIO"} 0${index + 1}`,
+      x: area.x + area.w / 2,
+      kind: "archive",
+      revealed: area.revealed
+    }));
+    markers.push({ id: "gate", label: "CHRONOGATE", x: definition.gate.x, kind: "gate" });
+    return markers;
+  }
+
+  function discoverNearbyMapLocations() {
+    const playerX = player.x + player.w / 2;
+    for (const marker of getMapMarkers(selectedLevel)) {
+      if (marker.kind === "archive" && !marker.revealed) continue;
+      if (Math.abs(playerX - marker.x) <= 58) {
+        recordJournal(selectedLevel, "locations", marker.id);
+      }
+    }
+  }
+
+  function getPuzzleRecords(levelNumber) {
+    const definition = levelDefinitions[levelNumber];
+    const records = [];
+    definition.redrawPuzzles.forEach((puzzle, index) => records.push({
+      id: `redraw:${index}`, markerId: `span:${index}`, label: puzzle.label,
+      required: definition.requirements.redraw
+    }));
+    definition.foldSections.forEach((section, index) => records.push({
+      id: `fold:${index}`, markerId: `fold:${index}`, label: `FOLD CREASE 0${index + 1}`,
+      required: definition.requirements.fold
+    }));
+    if (definition.requirements.rotation) {
+      records.push({ id: "rotation", markerId: "room", label: definition.room.label, required: true });
+    }
+    definition.erasePuzzles.forEach((seal, index) => records.push({
+      id: `erase:${index}`, markerId: `seal:${index}`, label: seal.label, required: true
+    }));
+    if (definition.requirements.hidden) {
+      definition.hiddenAreas.forEach((area, index) => records.push({
+        id: `archive:${index}`, markerId: `archive:${index}`, label: `HIDDEN ARCHIVE 0${index + 1}`, required: true
+      }));
+    }
+    return records;
+  }
+
+  function renderBlueprintMap() {
+    const definition = levelDefinitions[sketchbookLevel];
+    const journal = getJournal(sketchbookLevel);
+    const markers = getMapMarkers(sketchbookLevel);
+    const knownLocations = new Set(journal.locations);
+    const markerLayer = document.querySelector("#map-marker-layer");
+    const mapStart = 36;
+    const mapEnd = 784;
+    const mapWidth = selectedLevel === sketchbookLevel ? originalLevelWidth : definition.width;
+    const mapX = worldX => mapStart + Math.max(0, Math.min(1, worldX / mapWidth)) * (mapEnd - mapStart);
+    const markerY = { origin: 132, glyph: 74, checkpoint: 132, span: 185, fold: 101, room: 48, seal: 185, archive: 74, gate: 132 };
+    const knownMarkers = markers.filter(marker => knownLocations.has(marker.id));
+    const farthestKnown = knownMarkers.reduce((farthest, marker) => Math.max(farthest, mapX(marker.x)), mapStart);
+    document.querySelector("#map-chapter-label").textContent = `PLATE 0${sketchbookLevel}`;
+    document.querySelector("#map-discovered-count").textContent = `${knownMarkers.length} / ${markers.length} LOCATIONS LOGGED`;
+    document.querySelector("#map-route-known").setAttribute("d", `M${mapStart} 132H${farthestKnown}`);
+    markerLayer.replaceChildren();
+
+    for (const marker of markers) {
+      const known = knownLocations.has(marker.id);
+      const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      group.setAttribute("class", `map-marker ${known ? "map-marker-known" : "map-marker-unknown"}${journalFocus === `${sketchbookLevel}:${marker.id}` ? " journal-focus" : ""}`);
+      group.setAttribute("transform", `translate(${mapX(marker.x)} ${markerY[marker.kind]})`);
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      title.textContent = known ? marker.label : "Uncharted landmark";
+      group.append(title);
+      const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("r", known ? "5" : "3.2");
+      group.append(circle);
+      if (known) {
+        group.setAttribute("role", "button");
+        group.setAttribute("tabindex", "0");
+        group.setAttribute("aria-label", `${marker.label}, open journal entry`);
+        const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        label.setAttribute("x", "8");
+        label.setAttribute("y", "2");
+        label.textContent = marker.label;
+        group.append(label);
+        const openJournal = () => {
+          journalFocus = `${sketchbookLevel}:${marker.id}`;
+          sketchbookTab = "journal";
+          renderSketchbook();
+        };
+        group.addEventListener("click", openJournal);
+        group.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openJournal();
+          }
+        });
+      } else {
+        group.setAttribute("aria-hidden", "true");
+      }
+      markerLayer.append(group);
+    }
+
+    const playerMarker = document.querySelector("#map-player-marker");
+    const hasLivePosition = sketchbookLevel === selectedLevel && elapsed > 0;
+    playerMarker.toggleAttribute("hidden", !hasLivePosition);
+    if (hasLivePosition) playerMarker.setAttribute("transform", `translate(${mapX(player.x + player.w / 2)} 132)`);
+  }
+
+  function renderJournal() {
+    const journal = getJournal(sketchbookLevel);
+    const markers = getMapMarkers(sketchbookLevel);
+    const records = getPuzzleRecords(sketchbookLevel);
+    const isArchived = progression.completedLevels.includes(sketchbookLevel);
+    const knownLocations = new Set(journal.locations);
+    const completedPuzzles = new Set(journal.puzzles);
+    const locationList = document.querySelector("#journal-location-list");
+    const puzzleList = document.querySelector("#journal-puzzle-list");
+    const clueList = document.querySelector("#journal-clue-list");
+    document.querySelector("#journal-chapter-label").textContent = `PLATE 0${sketchbookLevel}`;
+    document.querySelector("#journal-record-count").textContent =
+      `${journal.locations.length + journal.puzzles.length + journal.clues.length} ENTRIES`;
+    locationList.replaceChildren();
+    puzzleList.replaceChildren();
+    clueList.replaceChildren();
+
+    const emptyMessage = message => {
+      const empty = document.createElement("p");
+      empty.className = "journal-empty";
+      empty.textContent = message;
+      return empty;
+    };
+    const appendJournalButton = (container, text, state, markerId, active) => {
+      const button = document.createElement("button");
+      button.className = "journal-entry" + (active ? " journal-focus" : "");
+      button.type = "button";
+      const label = document.createElement("span");
+      label.textContent = text;
+      const statusText = document.createElement("small");
+      statusText.textContent = state;
+      button.append(label, statusText);
+      button.addEventListener("click", () => {
+        if (!markerId) return;
+        journalFocus = `${sketchbookLevel}:${markerId}`;
+        sketchbookTab = "map";
+        renderSketchbook();
+      });
+      if (!markerId) button.disabled = true;
+      container.append(button);
+    };
+
+    const discoveredMarkers = markers.filter(marker => knownLocations.has(marker.id));
+    if (!discoveredMarkers.length) locationList.append(emptyMessage("No locations have been surveyed yet."));
+    discoveredMarkers.forEach(marker => {
+      appendJournalButton(
+        locationList,
+        marker.label,
+        marker.kind.toUpperCase(),
+        marker.id,
+        journalFocus === `${sketchbookLevel}:${marker.id}`
+      );
+    });
+
+    if (!records.length) puzzleList.append(emptyMessage("No puzzle studies are attached to this chapter."));
+    records.forEach(record => {
+      const complete = completedPuzzles.has(record.id) || (isArchived && record.required);
+      appendJournalButton(
+        puzzleList,
+        record.label,
+        complete ? "COMPLETE" : record.required ? "UNRESOLVED" : "OPTIONAL",
+        complete ? record.markerId : null,
+        journalFocus === `${sketchbookLevel}:${record.markerId}`
+      );
+    });
+
+    const clues = storyClueCatalog.filter(clue => journal.clues.includes(clue.id));
+    if (!clues.length) clueList.append(emptyMessage("Story fragments will be filed as the chapter is explored."));
+    clues.forEach(clue => {
+      const entry = document.createElement("article");
+      entry.className = "journal-clue-entry";
+      const title = document.createElement("b");
+      title.textContent = clue.title;
+      const text = document.createElement("p");
+      text.textContent = clue.text;
+      entry.append(title, text);
+      clueList.append(entry);
+    });
   }
 
   function renderSketchbook() {
@@ -976,6 +1319,8 @@
       item.append(body, state);
       documentList.append(item);
     });
+    renderBlueprintMap();
+    renderJournal();
   }
 
   function isExitOpen() {
@@ -1108,7 +1453,13 @@
     let erasedSeal = null;
     if (target.erasePuzzleId) {
       erasedSeal = erasePuzzles.find(puzzle => puzzle.id === target.erasePuzzleId) || null;
-      if (erasedSeal) erasedSeal.solved = true;
+      if (erasedSeal) {
+        erasedSeal.solved = true;
+        const sealIndex = erasePuzzles.indexOf(erasedSeal);
+        recordJournal(selectedLevel, "locations", `seal:${sealIndex}`);
+        recordJournal(selectedLevel, "puzzles", `erase:${sealIndex}`);
+        recordJournal(selectedLevel, "clues", "erased-lines");
+      }
     }
     if (target.puzzleId) {
       const puzzle = redrawPuzzles.find(candidate => candidate.label === target.puzzleId);
@@ -1165,6 +1516,10 @@
     if (puzzle) {
       puzzle.solved = true;
       platform.puzzleId = puzzle.label;
+      const puzzleIndex = redrawPuzzles.indexOf(puzzle);
+      recordJournal(selectedLevel, "locations", `span:${puzzleIndex}`);
+      recordJournal(selectedLevel, "puzzles", `redraw:${puzzleIndex}`);
+      recordJournal(selectedLevel, "clues", "redrawn-line");
       showToast(puzzle.label + " · BRIDGE RESTORED");
     } else {
       showToast("ARCHITECTURE REDRAWN");
@@ -1191,6 +1546,8 @@
     if (nextIndex < 0) return;
     activeCheckpoint = nextIndex;
     checkpoints[nextIndex].activated = true;
+    recordJournal(selectedLevel, "locations", `checkpoint:${nextIndex}`);
+    recordJournal(selectedLevel, "clues", "checkpoint");
     spawnDraftBurst(checkpoints[nextIndex].x, 454, 16);
     updateHud();
     showToast("CHECKPOINT SECURED · " + checkpoints[nextIndex].label);
@@ -1219,8 +1576,14 @@
     level.width += section.shift;
     floorPlatform.w = level.width;
     section.folded = true;
+    const sectionIndex = foldSections.indexOf(section);
+    recordJournal(selectedLevel, "locations", `fold:${sectionIndex}`);
+    recordJournal(selectedLevel, "puzzles", `fold:${sectionIndex}`);
+    recordJournal(selectedLevel, "clues", "folded-path");
     const area = hiddenAreas[section.hiddenArea];
     area.revealed = true;
+    recordJournal(selectedLevel, "locations", `archive:${section.hiddenArea}`);
+    recordJournal(selectedLevel, "clues", "hidden-archive");
     if (!area.platform) {
       area.platform = {
         x: area.x + 10, y: area.y + area.h - 12, w: area.w - 20, h: 12,
@@ -2151,5 +2514,6 @@
   reset();
   draw();
   showMenu("home");
+  if (progressionNeedsMigration) saveProgression();
   if (progressionLoadFailed) showToast("SAVED PROGRESS COULD NOT LOAD · STARTING AT CHAPTER 01");
 })();

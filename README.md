@@ -13,6 +13,7 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - Chapter completion shows the recovered glyphs and puzzle-study total, with next chapter, replay, and chapter index options.
 - Press **Escape** during a run to pause; choose **Continue** to resume.
 - Open the interactive sketchbook from the menu or HUD, or press **I**. Review chapter glyphs, architectural plates, puzzle documents, and the active clue; press **I** or **Return to Fieldwork** to resume a paused run.
+- The sketchbook's **Map** and **Journal** pages chart discovered landmarks, filed puzzle studies, and story fragments. These records persist in the same browser profile as chapter unlocks.
 - **A / D** or **← / →** — move
 - **Space / W / ↑** — jump
 - **Hold R** — rewind your recent movement

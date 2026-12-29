@@ -139,12 +139,35 @@
                   </div>
                   <div class="sketchbook-tabs" role="tablist" aria-label="Sketchbook sections">
                     <button class="sketchbook-tab active" id="tab-glyphs" type="button" role="tab" aria-selected="true" aria-controls="page-glyphs" data-sketch-tab="glyphs">GLYPHS</button>
+                    <button class="sketchbook-tab" id="tab-map" type="button" role="tab" aria-selected="false" aria-controls="page-map" data-sketch-tab="map">MAP</button>
                     <button class="sketchbook-tab" id="tab-drawings" type="button" role="tab" aria-selected="false" aria-controls="page-drawings" data-sketch-tab="drawings">DRAWINGS</button>
+                    <button class="sketchbook-tab" id="tab-journal" type="button" role="tab" aria-selected="false" aria-controls="page-journal" data-sketch-tab="journal">JOURNAL</button>
                     <button class="sketchbook-tab" id="tab-documents" type="button" role="tab" aria-selected="false" aria-controls="page-documents" data-sketch-tab="documents">DOCUMENTS & CLUES</button>
                   </div>
                   <section class="sketchbook-page" id="page-glyphs" role="tabpanel" aria-labelledby="tab-glyphs" data-sketch-page="glyphs">
                     <div class="sketchbook-page-heading"><b>GLYPH & ARCHIVE INVENTORY</b><span id="sketchbook-glyph-summary">0 / 5 recovered</span></div>
                     <div class="sketchbook-glyph-list" id="sketchbook-glyph-list"></div>
+                  </section>
+                  <section class="sketchbook-page" id="page-map" role="tabpanel" aria-labelledby="tab-map" data-sketch-page="map" hidden>
+                    <div class="sketchbook-page-heading"><b>SURVEY MAP · <span id="map-chapter-label">PLATE 01</span></b><span id="map-discovered-count">0 LOCATIONS LOGGED</span></div>
+                    <svg class="blueprint-map" id="field-map" viewBox="0 0 820 230" role="img" aria-labelledby="field-map-title field-map-description">
+                      <title id="field-map-title">Blueprint survey map</title>
+                      <desc id="field-map-description">A route map with undiscovered landmarks faintly marked and recorded locations highlighted.</desc>
+                      <path class="map-grid" d="M28 34H792M28 70H792M28 106H792M28 142H792M28 178H792M60 24V204M120 24V204M180 24V204M240 24V204M300 24V204M360 24V204M420 24V204M480 24V204M540 24V204M600 24V204M660 24V204M720 24V204M780 24V204" />
+                      <path class="map-architecture" d="M55 114V76l23-17 22 17v38m31 0V52l29-21 29 21v62m64 0V78l24-17 24 17v36m67 0V46l31-19 31 19v68m62 0V74l25-18 25 18v40m57 0V54l32-21 30 21v60m40 0V82l23-16 23 16v32" />
+                      <path class="map-route-guide" id="map-route-guide" d="M36 132H784" />
+                      <path class="map-route-known" id="map-route-known" d="M36 132H36" />
+                      <g id="map-marker-layer"></g>
+                      <g id="map-player-marker" hidden aria-hidden="true">
+                        <path d="M0 -9L7 0 0 9 -7 0Z" />
+                        <circle cy="0" r="2" />
+                      </g>
+                    </svg>
+                    <div class="map-legend">
+                      <span><i class="map-key-known"></i> LOGGED</span>
+                      <span><i class="map-key-unknown"></i> UNCHARTED</span>
+                      <span>SELECT A LOGGED MARK FOR ITS JOURNAL ENTRY</span>
+                    </div>
                   </section>
                   <section class="sketchbook-page" id="page-drawings" role="tabpanel" aria-labelledby="tab-drawings" data-sketch-page="drawings" hidden>
                     <div class="sketchbook-page-heading"><b>ARCHITECTURAL PLATE</b><span id="sketchbook-drawing-label">PLATE 01</span></div>
@@ -176,6 +199,14 @@
                       </svg>
                       <figcaption id="sketchbook-drawing-note">Bridge study · restore the missing street lines.</figcaption>
                     </figure>
+                  </section>
+                  <section class="sketchbook-page" id="page-journal" role="tabpanel" aria-labelledby="tab-journal" data-sketch-page="journal" hidden>
+                    <div class="sketchbook-page-heading"><b>FIELD JOURNAL · <span id="journal-chapter-label">PLATE 01</span></b><span id="journal-record-count">0 ENTRIES</span></div>
+                    <div class="journal-columns">
+                      <section class="journal-column"><h3>DISCOVERED LOCATIONS</h3><div id="journal-location-list"></div></section>
+                      <section class="journal-column"><h3>COMPLETED STUDIES</h3><div id="journal-puzzle-list"></div></section>
+                    </div>
+                    <section class="journal-clues"><h3>STORY FRAGMENTS</h3><div id="journal-clue-list"></div></section>
                   </section>
                   <section class="sketchbook-page" id="page-documents" role="tabpanel" aria-labelledby="tab-documents" data-sketch-page="documents" hidden>
                     <div class="sketchbook-page-heading"><b>FIELD DOCUMENTS</b><span id="sketchbook-document-label">NOTES · 01</span></div>

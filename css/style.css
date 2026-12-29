@@ -237,6 +237,37 @@ button.level-card:disabled { cursor: not-allowed; }
 .sketchbook-page[hidden] { display: none; }
 .sketchbook-page-heading { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 9px; color: #777366; font: 7px var(--mono); letter-spacing: .08em; }
 .sketchbook-page-heading b { color: var(--ink); font-weight: 400; }
+.blueprint-map { display: block; width: 100%; max-height: 190px; border: 1px solid rgba(48, 47, 42, .24); background: rgba(226, 218, 198, .3); }
+.map-grid { fill: none; stroke: rgba(72, 81, 69, .1); stroke-width: .7; }
+.map-architecture { fill: none; stroke: rgba(56, 55, 47, .28); stroke-width: 1; }
+.map-route-guide { fill: none; stroke: rgba(56, 55, 47, .35); stroke-width: 2; stroke-dasharray: 3 6; }
+.map-route-known { fill: none; stroke: var(--sage); stroke-width: 2.5; }
+.map-marker { cursor: pointer; }
+.map-marker-unknown { opacity: .48; }
+.map-marker circle { fill: #eee8d8; stroke: #787468; stroke-width: 1.4; }
+.map-marker-known circle { fill: var(--orange); stroke: #f0e9d8; stroke-width: 1.2; }
+.map-marker text { fill: #49473e; font: 7px var(--mono); letter-spacing: .04em; }
+.map-marker-known text { fill: #994b34; }
+.map-marker:focus circle { stroke: #20211d; stroke-width: 2.3; }
+#map-player-marker { fill: var(--orange); stroke: #f8f2e4; stroke-width: 1; }
+.map-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding-top: 7px; color: #777366; font: 6px var(--mono); letter-spacing: .05em; }
+.map-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.map-legend span:last-child { margin-left: auto; }
+.map-legend i { width: 7px; height: 7px; border: 1px solid #777366; border-radius: 50%; }
+.map-legend .map-key-known { border-color: var(--orange); background: var(--orange); }
+.journal-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.journal-column h3, .journal-clues h3 { margin: 4px 0 5px; color: var(--sage); font: 7px var(--mono); letter-spacing: .08em; }
+.journal-entry { width: 100%; display: flex; justify-content: space-between; gap: 7px; padding: 5px 3px; border: 0; border-top: 1px solid rgba(48, 47, 42, .14); background: transparent; color: #555147; cursor: pointer; font: 7px var(--mono); text-align: left; }
+.journal-entry:disabled { color: #918b7e; cursor: default; }
+.journal-entry:disabled small { color: #aaa494; }
+.journal-entry:hover { color: var(--orange); background: rgba(189, 91, 60, .05); }
+.journal-entry small { color: var(--sage); font: 6px var(--mono); white-space: nowrap; }
+.journal-empty { margin: 5px 0; color: #898273; font-size: 9px; font-style: italic; }
+.journal-clues { margin-top: 9px; }
+.journal-clue-entry { display: grid; gap: 3px; padding: 6px 7px; border-top: 1px solid rgba(48, 47, 42, .14); background: rgba(120, 138, 112, .06); }
+.journal-clue-entry b { color: var(--orange); font: 7px var(--mono); font-weight: 400; }
+.journal-clue-entry p { margin: 0; color: #555147; font-size: 9px; line-height: 1.35; }
+.journal-focus { outline: 1px solid rgba(189, 91, 60, .6); background: rgba(189, 91, 60, .08); }
 .sketchbook-glyph-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
 .sketchbook-glyph { min-width: 0; display: grid; justify-items: center; gap: 5px; padding: 8px 4px; border: 1px solid rgba(48, 47, 42, .2); color: #aaa494; text-align: center; }
 .sketchbook-glyph.collected { border-color: rgba(189, 91, 60, .52); background: rgba(189, 91, 60, .06); color: var(--orange); }
@@ -382,6 +413,8 @@ button.level-card:disabled { cursor: not-allowed; }
   .sketchbook-record-state { flex-basis: 100%; margin-left: 2px; text-align: left; }
   .sketchbook-glyph-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sketchbook-tab { padding-right: 5px; padding-left: 5px; font-size: 6px; }
+  .map-legend span:last-child { flex-basis: 100%; margin-left: 0; }
+  .journal-columns { grid-template-columns: 1fr; gap: 5px; }
   .sketchbook-document-list li { grid-template-columns: 20px minmax(0, 1fr); }
   .sketchbook-document-list small { grid-column: 2; }
   .game-bottombar { min-height: 80px; flex-wrap: wrap; gap: 9px 14px; padding: 9px; }
