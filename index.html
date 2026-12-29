@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#07131b">
+    <meta name="theme-color" content="#f1ecdf">
     <meta name="description" content="A tiny time-bending platformer inside a living blueprint.">
     <title>GLYPH CHRONOGRAPH — the living BLUEPRINT</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,34 +39,129 @@
         <div class="canvas-wrap">
           <canvas id="game" width="1000" height="560" aria-label="Glyph Chronograph platform game. Use arrow keys or A and D to move, space to jump, and hold R to rewind."></canvas>
           <div class="screen-vignette" aria-hidden="true"></div>
-          <div class="game-message" id="game-message" aria-live="polite">
-            <div class="message-card">
-              <span class="message-kicker">A BLUEPRINT IN MOTION</span>
-              <h2>Wake the<br><em>chronograph.</em></h2>
-              <p>Recover the three glyphs scattered through this unfinished world. The way back is always there.</p>
-              <button class="primary-button" id="start-button" type="button">BEGIN SEQUENCE <span>↗</span></button>
-              <span class="message-hint">NO SAVE REQUIRED · ~2 MINUTES</span>
+          <div class="game-message" id="game-message" aria-label="Main menu">
+            <div class="menu-shell">
+              <div class="menu-spine">
+                <span class="menu-stamp">FIELD<br>NOTE<br><b>07</b></span>
+                <span class="menu-spine-line"></span>
+                <span class="menu-spine-caption">CHRONOGRAPH<br>STUDIES · VOL I</span>
+              </div>
+              <div class="menu-content">
+                <div class="menu-topline">
+                  <span class="message-kicker" id="menu-kicker">A BLUEPRINT IN MOTION</span>
+                  <span class="menu-issue">PLATE 07 <i>✳</i></span>
+                </div>
+                <section class="menu-screen active" id="home-screen" data-screen="home">
+                  <div class="home-layout">
+                    <div class="home-copy">
+                      <h2 id="menu-title">Glyph<br><em>Chronograph</em></h2>
+                      <p id="menu-description">A small machine has slipped out of time. Find the missing glyphs. Make it whole again.</p>
+                      <div class="menu-actions">
+                        <button class="menu-button primary-menu-button" id="start-button" type="button"><span>01</span> START GAME <b>↗</b></button>
+                        <button class="menu-button" id="continue-button" type="button" disabled><span>02</span> CONTINUE <b>↗</b></button>
+                        <button class="menu-button" data-open-screen="levels" type="button"><span>03</span> LEVEL SELECTION <b>↗</b></button>
+                        <button class="menu-button" data-open-screen="settings" type="button"><span>04</span> SETTINGS <b>↗</b></button>
+                        <button class="menu-button" data-open-screen="credits" type="button"><span>05</span> CREDITS <b>↗</b></button>
+                      </div>
+                    </div>
+                    <div class="menu-illustration" aria-hidden="true">
+                      <span class="illustration-index">FIG. A</span>
+                      <svg viewBox="0 0 220 250" role="presentation">
+                        <path d="M25 219h170M41 219V95l34-29 34 29v124M110 219V47l42-24 39 24v172" />
+                        <path d="M50 104h51M119 57h65M52 121h12m14 0h12m-38 18h12m14 0h12m39-64v144m17-145v145m17-145v145" />
+                        <path class="illustration-orange" d="M75 66V41l31-18 25 14m-36 87v22m-8-11h16m53-65 11-11 11 11-11 11z" />
+                        <path class="illustration-sage" d="M26 219l15-12h68l13 12m-12-172 42-24 39 24" />
+                        <circle cx="161" cy="118" r="13" />
+                        <path class="illustration-orange" d="M161 109v10l7 4" />
+                        <path d="M22 229h177m-166 5h156" />
+                      </svg>
+                      <span class="illustration-caption">ANATOMY OF A<br>REMEMBERING MACHINE</span>
+                      <span class="illustration-note">ink study / 07.04</span>
+                    </div>
+                  </div>
+                </section>
+                <section class="menu-screen" id="levels-screen" data-screen="levels" hidden>
+                  <h2 class="screen-title">Choose a <em>chapter.</em></h2>
+                  <p class="screen-intro">One fragment is ready to be explored.</p>
+                  <div class="level-cards">
+                    <button class="level-card available" id="level-seven" type="button">
+                      <span class="level-number">07</span>
+                      <span class="level-card-copy"><b>THE UNFINISHED</b><small>Three glyphs · Chronogate</small></span>
+                      <span class="level-state">AVAILABLE ↗</span>
+                    </button>
+                    <div class="level-card locked">
+                      <span class="level-number">08</span>
+                      <span class="level-card-copy"><b>THE HOLLOW ARCHIVE</b><small>Not yet drafted</small></span>
+                      <span class="level-state">SEALED</span>
+                    </div>
+                    <div class="level-card locked">
+                      <span class="level-number">09</span>
+                      <span class="level-card-copy"><b>THE LAST MEASURE</b><small>Not yet drafted</small></span>
+                      <span class="level-state">SEALED</span>
+                    </div>
+                  </div>
+                  <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
+                </section>
+                <section class="menu-screen" id="settings-screen" data-screen="settings" hidden>
+                  <h2 class="screen-title">Field <em>settings.</em></h2>
+                  <p class="screen-intro">Tune the notebook to your pace.</p>
+                  <label class="setting-row" for="reduced-motion">
+                    <span><b>QUIET THE PAGE</b><small>Reduce ambient movement and glyph animation.</small></span>
+                    <input id="reduced-motion" type="checkbox">
+                  </label>
+                  <div class="setting-row controls-setting">
+                    <span><b>FIELD CONTROLS</b><small>Move A / D or ← → · Jump Space · Rewind R</small></span>
+                  </div>
+                  <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
+                </section>
+                <section class="menu-screen" id="credits-screen" data-screen="credits" hidden>
+                  <h2 class="screen-title">Made of <em>lines.</em></h2>
+                  <p class="screen-intro">A tiny playable study in time, memory, and architectural mark-making.</p>
+                  <div class="credit-list">
+                    <p><span>CONCEPT & WORLD</span><b>GLYPH CHRONOGRAPH</b></p>
+                    <p><span>ENGINE</span><b>CANVAS · JAVASCRIPT</b></p>
+                    <p><span>TOOLS</span><b>ARROWS / SPACE / R</b></p>
+                  </div>
+                  <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
+                </section>
+                <div class="menu-footnote"><span>THE LIVING BLUEPRINT</span><span>NO. 001 &nbsp;·&nbsp; 2026</span></div>
+              </div>
             </div>
           </div>
           <div class="toast" id="toast" aria-live="polite"></div>
           <div class="canvas-coordinates" aria-hidden="true">X <span id="coord-x">000</span> &nbsp; Y <span id="coord-y">000</span></div>
         </div>
         <div class="game-bottombar">
+          <div class="objective-panel">
+            <span class="objective-number">01</span>
+            <div class="objective-copy">
+              <span class="bottom-label">CURRENT OBJECTIVE</span>
+              <strong id="objective-title">Recover the three glyphs</strong>
+              <small id="objective-status">0 of 3 recovered · chronogate sealed</small>
+            </div>
+          </div>
           <div class="glyph-progress">
-            <span class="bottom-label">RECOVERED GLYPHS</span>
+            <span class="bottom-label">GLYPH INDEX</span>
             <div class="glyph-slots" aria-label="Glyph collection">
               <span class="glyph-slot" data-glyph="0">◇</span>
               <span class="glyph-slot" data-glyph="1">⌁</span>
               <span class="glyph-slot" data-glyph="2">✳</span>
             </div>
-            <span class="glyph-count"><b id="glyph-count">0</b> / 3</span>
+            <span class="glyph-count"><b id="glyph-count">0</b><span>/3</span></span>
           </div>
-          <div class="rewind-readout">
-            <span class="bottom-label">CHRONOCHARGE</span>
-            <div class="charge-track"><span id="charge-bar"></span></div>
-            <span class="charge-number" id="charge-label">100%</span>
+          <div class="ability-panel">
+            <span class="bottom-label">FIELD ABILITIES</span>
+            <div class="ability-row">
+              <span class="ability-chip"><kbd>SPACE</kbd><b>JUMP</b></span>
+              <span class="ability-chip"><kbd>R</kbd><b>REWIND</b></span>
+              <div class="rewind-readout">
+                <div class="charge-track" aria-label="Chronocharge"><span id="charge-bar"></span></div>
+                <span class="charge-number" id="charge-label">100%</span>
+              </div>
+            </div>
           </div>
           <div class="game-actions">
+            <button class="icon-button" id="menu-button" type="button" aria-label="Open menu" title="Open menu">☰</button>
             <button class="icon-button" id="restart-button" type="button" aria-label="Restart game" title="Restart game">↻</button>
           </div>
         </div>

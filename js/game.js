@@ -4,11 +4,16 @@
   const canvas = document.querySelector("#game");
   const ctx = canvas.getContext("2d");
   const startButton = document.querySelector("#start-button");
+  const continueButton = document.querySelector("#continue-button");
   const message = document.querySelector("#game-message");
+  const menuScreens = [...document.querySelectorAll(".menu-screen")];
+  const reducedMotionInput = document.querySelector("#reduced-motion");
   const statusLabel = document.querySelector("#status-label");
   const status = document.querySelector(".system-status");
   const timeReadout = document.querySelector("#time-readout");
   const glyphCount = document.querySelector("#glyph-count");
+  const objectiveTitle = document.querySelector("#objective-title");
+  const objectiveStatus = document.querySelector("#objective-status");
   const chargeBar = document.querySelector("#charge-bar");
   const chargeLabel = document.querySelector("#charge-label");
   const toast = document.querySelector("#toast");
@@ -67,6 +72,8 @@
   let elapsed = 0;
   let charge = maxCharge;
   let rewinding = false;
+  let reducedMotion = false;
+  let currentScreen = "home";
   let toastTimer = 0;
   let sceneTime = 0;
 
@@ -87,17 +94,16 @@
     rewinding = false;
     accumulator = 0;
     keys.clear();
+    document.querySelector("#menu-kicker").textContent = "A BLUEPRINT IN MOTION";
+    document.querySelector("#menu-title").innerHTML = "Glyph<br><em>Chronograph</em>";
+    document.querySelector("#menu-description").textContent = "A small machine has slipped out of time. Find the missing glyphs. Make it whole again.";
     updateHud();
     statusLabel.textContent = "SYSTEM DORMANT";
     status.classList.remove("active");
-    message.classList.remove("hidden");
-    startButton.textContent = "BEGIN SEQUENCE";
-    startButton.innerHTML = 'BEGIN SEQUENCE <span>↗</span>';
     hideToast();
   }
 
-  function start() {
-    if (won) reset();
+  function launchGame() {
     running = true;
     lastTime = performance.now();
     accumulator = 0;
@@ -105,6 +111,32 @@
     status.classList.add("active");
     message.classList.add("hidden");
     requestAnimationFrame(loop);
+  }
+
+  function startNewGame() {
+    reset();
+    launchGame();
+  }
+
+  function continueGame() {
+    if (elapsed <= 0 || won) return;
+    launchGame();
+  }
+
+  function showMenu(screenName) {
+    running = false;
+    rewinding = false;
+    keys.clear();
+    currentScreen = screenName;
+    menuScreens.forEach(screen => {
+      const active = screen.dataset.screen === screenName;
+      screen.hidden = !active;
+      screen.classList.toggle("active", active);
+    });
+    continueButton.disabled = elapsed <= 0 || won;
+    message.classList.remove("hidden");
+    message.setAttribute("aria-label", screenName === "home" ? "Main menu" : screenName);
+    if (elapsed > 0 && !won) statusLabel.textContent = "SEQUENCE PAUSED";
   }
 
   function loop(now) {
@@ -214,11 +246,10 @@
     running = false;
     statusLabel.textContent = "SEQUENCE COMPLETE";
     showToast("BLUEPRINT RESTORED");
-    message.querySelector(".message-kicker").textContent = "ALL SYSTEMS RECONNECTED";
-    message.querySelector("h2").innerHTML = "The lines<br><em>remember.</em>";
-    message.querySelector("p").textContent = "Every glyph is back in place. The unfinished world can finally hold its shape.";
-    startButton.innerHTML = 'RUN IT AGAIN <span>↻</span>';
-    message.classList.remove("hidden");
+    document.querySelector("#menu-kicker").textContent = "ALL SYSTEMS RECONNECTED";
+    document.querySelector("#menu-title").innerHTML = "The lines<br><em>remember.</em>";
+    document.querySelector("#menu-description").textContent = "Every glyph is back in place. The unfinished world can finally hold its shape.";
+    showMenu("home");
   }
 
   function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -231,6 +262,11 @@
     const found = glyphs.filter(glyph => glyph.collected).length;
     glyphCount.textContent = found;
     glyphSlots.forEach((slot, index) => slot.classList.toggle("collected", glyphs[index].collected));
+    const allGlyphsFound = found === glyphs.length;
+    objectiveTitle.textContent = allGlyphsFound ? "Reach the chronogate" : "Recover the three glyphs";
+    objectiveStatus.textContent = allGlyphsFound
+      ? "All glyphs recovered · chronogate open"
+      : `${found} of ${glyphs.length} recovered · chronogate sealed`;
     const percent = Math.round(charge / maxCharge * 100);
     chargeBar.style.width = percent + "%";
     chargeBar.style.background = percent < 25 ? colors.orange : "";
@@ -283,7 +319,7 @@
 
   function drawStars() {
     for (const star of stars) {
-      const alpha = .2 + (Math.sin(sceneTime * .9 + star.phase) + 1) * .22;
+      const alpha = reducedMotion ? .3 : .2 + (Math.sin(sceneTime * .9 + star.phase) + 1) * .22;
       ctx.fillStyle = `rgba(120, 138, 112, ${alpha * .65})`;
       ctx.fillRect(star.x, star.y, star.r, star.r);
     }
@@ -355,7 +391,7 @@
 
   function drawGate() {
     const ready = glyphs.every(glyph => glyph.collected);
-    const pulse = (Math.sin(sceneTime * 3) + 1) / 2;
+    const pulse = reducedMotion ? .5 : (Math.sin(sceneTime * 3) + 1) / 2;
     ctx.save();
     ctx.translate(gate.x, gate.y);
     ctx.strokeStyle = ready ? `rgba(189, 91, 60, ${.65 + pulse * .3})` : "rgba(56, 55, 47, .54)";
@@ -379,7 +415,7 @@
   function drawGlyphs() {
     for (const glyph of glyphs) {
       if (glyph.collected) continue;
-      const bob = Math.sin(sceneTime * 2.4 + glyph.x) * 4;
+      const bob = reducedMotion ? 0 : Math.sin(sceneTime * 2.4 + glyph.x) * 4;
       const y = glyph.y + bob;
       const glow = .18 + (Math.sin(sceneTime * 3 + glyph.y) + 1) * .08;
       ctx.save();
@@ -411,7 +447,7 @@
     const x = player.x + player.w / 2;
     const y = player.y + player.h / 2;
     const moving = Math.abs(player.vx) > 0;
-    const step = moving && player.grounded ? Math.sin(sceneTime * 13) * 2 : 0;
+    const step = moving && player.grounded && !reducedMotion ? Math.sin(sceneTime * 13) * 2 : 0;
     ctx.save();
     ctx.translate(x, y);
     if (rewinding) ctx.globalAlpha = .68;
@@ -446,21 +482,38 @@
     ctx.restore();
   }
 
-  startButton.addEventListener("click", start);
+  startButton.addEventListener("click", startNewGame);
+  continueButton.addEventListener("click", continueGame);
+  document.querySelector("#level-seven").addEventListener("click", startNewGame);
+  document.querySelectorAll("[data-open-screen]").forEach(button => {
+    button.addEventListener("click", () => showMenu(button.dataset.openScreen));
+  });
+  document.querySelectorAll("[data-back-home]").forEach(button => {
+    button.addEventListener("click", () => showMenu("home"));
+  });
+  reducedMotionInput.addEventListener("change", () => {
+    reducedMotion = reducedMotionInput.checked;
+    draw();
+  });
+  document.querySelector("#menu-button").addEventListener("click", () => showMenu("home"));
   document.querySelector("#restart-button").addEventListener("click", () => {
-    reset();
-    start();
+    startNewGame();
   });
 
   window.addEventListener("keydown", event => {
     const key = event.key.toLowerCase();
-    if (["arrowleft", "arrowright", "arrowup", " "].includes(key)) event.preventDefault();
+    if (key === "escape") {
+      if (running) showMenu("home");
+      else if (currentScreen !== "home") showMenu("home");
+      return;
+    }
+    if (running && ["arrowleft", "arrowright", "arrowup", " "].includes(key)) event.preventDefault();
+    if (!running) return;
     if (key === "r" && running && !rewinding && charge > 0 && history.length > 1) {
       rewinding = true;
       showToast("TIME REVERSED");
     }
     keys.add(key);
-    if (!running && key === "enter") start();
   });
 
   window.addEventListener("keyup", event => {
@@ -472,4 +525,5 @@
 
   reset();
   draw();
+  showMenu("home");
 })();

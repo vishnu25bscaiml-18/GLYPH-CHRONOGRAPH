@@ -8,10 +8,16 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 
 ## Play
 
+- Choose **Start Game** or open **Level Selection** from the sketchbook menu.
+- Press **Escape** during a run to pause; choose **Continue** to resume.
 - **A / D** or **← / →** — move
 - **Space / W / ↑** — jump
 - **Hold R** — rewind your recent movement
 - Collect all three glyphs, then reach the chronogate.
+- **☰** — open the menu; **↻** — restart the sector.
+
+The settings menu includes a reduced-motion option. The gameplay HUD tracks the
+current objective, collected glyphs, jump, and rewind charge.
 
 ## Project structure
 
