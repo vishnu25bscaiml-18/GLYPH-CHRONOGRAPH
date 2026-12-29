@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#07131b">
+    <meta name="description" content="A tiny time-bending platformer inside a living blueprint.">
+    <title>GLYPH CHRONOGRAPH — the living BLUEPRINT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <script src="js/game.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <a class="brand" href="#" aria-label="Glyph Chronograph home">
+          <span class="brand-mark" aria-hidden="true">⌘</span>
+          <span class="brand-name">GLYPH<span> / </span>CHRONOGRAPH</span>
+        </a>
+        <div class="edition"><span class="live-dot"></span> FIELD STUDY 001 <span class="edition-divider">/</span> TEMPORAL SYSTEMS</div>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow"><span>01</span> &nbsp; AN INTERACTIVE BLUEPRINT</p>
+          <h1 id="page-title">The world is still<br><em>being drawn.</em></h1>
+        </div>
+        <p class="intro-note">A small machine has slipped out of time.<br>Find the missing glyphs. Make it whole again.</p>
+      </section>
+
+      <section class="game-frame" aria-label="Game area">
+        <div class="game-topbar">
+          <div class="system-status"><span class="status-pip"></span><span id="status-label">SYSTEM DORMANT</span></div>
+          <div class="level-label">SECTOR <strong>07</strong><span> / </span>THE UNFINISHED</div>
+          <div class="run-time">T+ <span id="time-readout">00:00</span></div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="game" width="1000" height="560" aria-label="Glyph Chronograph platform game. Use arrow keys or A and D to move, space to jump, and hold R to rewind."></canvas>
+          <div class="screen-vignette" aria-hidden="true"></div>
+          <div class="game-message" id="game-message" aria-live="polite">
+            <div class="message-card">
+              <span class="message-kicker">A BLUEPRINT IN MOTION</span>
+              <h2>Wake the<br><em>chronograph.</em></h2>
+              <p>Recover the three glyphs scattered through this unfinished world. The way back is always there.</p>
+              <button class="primary-button" id="start-button" type="button">BEGIN SEQUENCE <span>↗</span></button>
+              <span class="message-hint">NO SAVE REQUIRED · ~2 MINUTES</span>
+            </div>
+          </div>
+          <div class="toast" id="toast" aria-live="polite"></div>
+          <div class="canvas-coordinates" aria-hidden="true">X <span id="coord-x">000</span> &nbsp; Y <span id="coord-y">000</span></div>
+        </div>
+        <div class="game-bottombar">
+          <div class="glyph-progress">
+            <span class="bottom-label">RECOVERED GLYPHS</span>
+            <div class="glyph-slots" aria-label="Glyph collection">
+              <span class="glyph-slot" data-glyph="0">◇</span>
+              <span class="glyph-slot" data-glyph="1">⌁</span>
+              <span class="glyph-slot" data-glyph="2">✳</span>
+            </div>
+            <span class="glyph-count"><b id="glyph-count">0</b> / 3</span>
+          </div>
+          <div class="rewind-readout">
+            <span class="bottom-label">CHRONOCHARGE</span>
+            <div class="charge-track"><span id="charge-bar"></span></div>
+            <span class="charge-number" id="charge-label">100%</span>
+          </div>
+          <div class="game-actions">
+            <button class="icon-button" id="restart-button" type="button" aria-label="Restart game" title="Restart game">↻</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="controls">
+        <div class="control-group">
+          <span class="control-icon movement-icon">←&nbsp; →</span>
+          <span><b>MOVE</b><small>A / D or arrows</small></span>
+        </div>
+        <div class="control-group">
+          <span class="control-icon">↑</span>
+          <span><b>JUMP</b><small>Space / W / ↑</small></span>
+        </div>
+        <div class="control-group">
+          <span class="control-icon rewind-icon">↶</span>
+          <span><b>REWIND</b><small>Hold R to bend time</small></span>
+        </div>
+        <div class="footer-note">EVERY LINE LEAVES A TRACE.</div>
+      </footer>
+    </main>
+  </body>
+</html>
