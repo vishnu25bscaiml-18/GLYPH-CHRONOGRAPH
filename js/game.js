@@ -11,6 +11,8 @@
   const draftHint = document.querySelector("#draft-hint");
   const drawCount = document.querySelector("#draw-count");
   const foldCount = document.querySelector("#fold-count");
+  const layerTabs = [...document.querySelectorAll(".layer-tabs button")];
+  const activeLayerLabel = document.querySelector("#active-layer-label");
   const statusLabel = document.querySelector("#status-label");
   const status = document.querySelector(".system-status");
   const timeReadout = document.querySelector("#time-readout");
@@ -46,21 +48,21 @@
   const level = {
     width: 1800,
     platforms: [
-      { x: 0, y: 493, w: 1800, h: 67, base: true },
-      { x: 135, y: 415, w: 155, h: 15 },
-      { x: 355, y: 339, w: 165, h: 15 },
-      { x: 624, y: 263, w: 157, h: 15 },
-      { x: 720, y: 415, w: 100, h: 12, roomId: "archive", homeX: 720, homeY: 415 },
-      { x: 820, y: 340, w: 100, h: 12, roomId: "archive", homeX: 820, homeY: 340 },
-      { x: 910, y: 270, w: 90, h: 12, roomId: "archive", homeX: 910, homeY: 270 },
-      { x: 960, y: 465, w: 48, h: 12, stair: true },
-      { x: 1004, y: 437, w: 48, h: 12, stair: true },
-      { x: 1048, y: 409, w: 48, h: 12, stair: true },
-      { x: 1092, y: 381, w: 48, h: 12, stair: true },
-      { x: 1136, y: 353, w: 48, h: 12, stair: true },
-      { x: 1200, y: 339, w: 155, h: 15 },
-      { x: 1420, y: 263, w: 160, h: 15 },
-      { x: 1630, y: 399, w: 120, h: 15 }
+      { x: 0, y: 493, w: 1800, h: 67, base: true, layer: "shared" },
+      { x: 135, y: 415, w: 155, h: 15, layer: "foreground" },
+      { x: 355, y: 339, w: 165, h: 15, layer: "foreground" },
+      { x: 624, y: 263, w: 157, h: 15, layer: "foreground" },
+      { x: 720, y: 415, w: 100, h: 12, roomId: "archive", homeX: 720, homeY: 415, layer: "construction" },
+      { x: 820, y: 340, w: 100, h: 12, roomId: "archive", homeX: 820, homeY: 340, layer: "construction" },
+      { x: 910, y: 270, w: 90, h: 12, roomId: "archive", homeX: 910, homeY: 270, layer: "construction" },
+      { x: 960, y: 465, w: 48, h: 12, stair: true, layer: "construction" },
+      { x: 1004, y: 437, w: 48, h: 12, stair: true, layer: "construction" },
+      { x: 1048, y: 409, w: 48, h: 12, stair: true, layer: "construction" },
+      { x: 1092, y: 381, w: 48, h: 12, stair: true, layer: "construction" },
+      { x: 1136, y: 353, w: 48, h: 12, stair: true, layer: "construction" },
+      { x: 1200, y: 339, w: 155, h: 15, layer: "foreground" },
+      { x: 1420, y: 263, w: 160, h: 15, layer: "foreground" },
+      { x: 1630, y: 399, w: 120, h: 15, layer: "foreground" }
     ],
     hazards: [
       { x: 322, y: 477, w: 66, h: 16 },
@@ -70,9 +72,9 @@
       { x: 1570, y: 477, w: 52, h: 16 }
     ],
     glyphs: [
-      { x: 220, y: 380, symbol: "◇", collected: false },
-      { x: 438, y: 304, symbol: "⌁", collected: false },
-      { x: 695, y: 228, symbol: "✳", collected: false }
+      { x: 220, y: 380, symbol: "◇", collected: false, layer: "foreground" },
+      { x: 438, y: 304, symbol: "⌁", collected: false, layer: "foreground" },
+      { x: 695, y: 228, symbol: "✳", collected: false, layer: "foreground" }
     ],
     gate: { x: 1665, y: 330, w: 46, h: 69 }
   };
@@ -122,8 +124,10 @@
   let footstepTimer = 0;
   let ambientTimer = 0;
   let draftMode = false;
+  let eraseMode = false;
   let draftStart = null;
   let draftCurrent = null;
+  let activeLayer = "foreground";
 
   function reset() {
     player.x = 48;
@@ -138,14 +142,18 @@
     footstepTimer = 0;
     ambientTimer = 0;
     draftMode = false;
+    eraseMode = false;
     draftStart = null;
     draftCurrent = null;
     canvas.classList.remove("draft-mode");
+    canvas.classList.remove("erase-mode");
     draftHint.classList.remove("visible");
+    activeLayer = "foreground";
     glyphs.forEach(glyph => { glyph.collected = false; });
     for (let i = platforms.length - 1; i >= 0; i--) {
-      if (platforms[i].custom) platforms.splice(i, 1);
+      if (platforms[i].custom || platforms[i].hiddenAreaPlatform) platforms.splice(i, 1);
     }
+    for (const platform of platforms) platform.erased = false;
     originalWorldX.forEach((x, object) => { object.x = x; });
     originalWorldY.forEach((y, object) => { object.y = y; });
     originalHiddenX.forEach((position, area) => {
@@ -153,6 +161,7 @@
       area.glyphX = position.glyphX;
       area.revealed = false;
       area.collected = false;
+      area.platform = null;
     });
     foldSections.forEach(section => { section.folded = false; });
     rotatingRoom.rotated = false;
@@ -289,6 +298,7 @@
     player.grounded = false;
 
     for (const platform of platforms) {
+      if (platform.erased || (platform.layer !== "shared" && platform.layer !== activeLayer)) continue;
       const bottom = player.y + player.h;
       const horizontalOverlap = player.x + player.w > platform.x && player.x < platform.x + platform.w;
       if (horizontalOverlap && player.vy >= 0 && previousBottom <= platform.y + 2 && bottom >= platform.y) {
@@ -314,14 +324,15 @@
     }
 
     for (const glyph of glyphs) {
-      if (!glyph.collected && Math.hypot(player.x + player.w / 2 - glyph.x, player.y + player.h / 2 - glyph.y) < 31) {
+      if (glyph.layer === activeLayer && !glyph.collected &&
+        Math.hypot(player.x + player.w / 2 - glyph.x, player.y + player.h / 2 - glyph.y) < 31) {
         glyph.collected = true;
         spawnDraftBurst(glyph.x, glyph.y, 22);
         showToast("GLYPH RECOVERED · " + glyph.symbol);
       }
     }
     for (const area of hiddenAreas) {
-      if (area.revealed && !area.collected &&
+      if (activeLayer === "hidden" && area.revealed && !area.collected &&
         Math.hypot(player.x + player.w / 2 - area.glyphX, player.y + player.h / 2 - area.glyphY) < 30) {
         area.collected = true;
         spawnDraftBurst(area.glyphX, area.glyphY, 18);
@@ -498,10 +509,14 @@
     chargeBar.style.width = percent + "%";
     chargeBar.style.background = percent < 25 ? colors.orange : "";
     chargeLabel.textContent = percent + "%";
-    const drawnCount = platforms.filter(platform => platform.custom).length;
+    const drawnCount = platforms.filter(platform => platform.custom && !platform.erased).length;
     drawCount.textContent = `${drawnCount}/${maxDraftPlatforms}`;
     foldCount.textContent = `${foldSections.filter(section => section.folded).length}/${foldSections.length}`;
     document.querySelector("#rotation-state").textContent = rotatingRoom.rotated ? "TURNED" : "UPRIGHT";
+    activeLayerLabel.textContent = activeLayer.toUpperCase();
+    layerTabs.forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.layer === activeLayer));
+    });
     coordX.textContent = String(Math.round(player.x)).padStart(3, "0");
     coordY.textContent = String(Math.round(player.y)).padStart(3, "0");
   }
@@ -516,12 +531,59 @@
   function hideToast() { toast.classList.remove("show"); }
 
   function setDraftMode(enabled, announce) {
+    if (enabled) setEraseMode(false, false);
     draftMode = enabled;
     draftStart = null;
     draftCurrent = null;
     canvas.classList.toggle("draft-mode", enabled);
-    draftHint.classList.toggle("visible", enabled);
+    if (enabled) {
+      draftHint.textContent = "DRAFT MODE · DRAG A LINE TO DRAW A PLATFORM";
+      draftHint.classList.add("visible");
+    } else if (!eraseMode) {
+      draftHint.classList.remove("visible");
+    }
     if (announce) showToast(enabled ? "REDRAW MODE · DRAG A LINE" : "REDRAW MODE OFF");
+  }
+
+  function setEraseMode(enabled, announce) {
+    eraseMode = enabled;
+    if (enabled) {
+      draftMode = false;
+      draftStart = null;
+      draftCurrent = null;
+      canvas.classList.remove("draft-mode");
+      draftHint.textContent = "ERASER MODE · CLICK A PLATFORM ON THIS SHEET";
+      draftHint.classList.add("visible");
+    } else {
+      canvas.classList.remove("erase-mode");
+      if (!draftMode) draftHint.classList.remove("visible");
+    }
+    canvas.classList.toggle("erase-mode", enabled);
+    if (announce) showToast(enabled ? "ERASER READY · CLICK A STRUCTURE" : "ERASER MODE OFF");
+  }
+
+  function setLayer(layerName, announce) {
+    if (!["foreground", "construction", "hidden"].includes(layerName)) return;
+    activeLayer = layerName;
+    updateHud();
+    if (announce) showToast("WORLD SHEET · " + layerName.toUpperCase());
+  }
+
+  function erasePlatformAt(point) {
+    const target = [...platforms].reverse().find(platform =>
+      !platform.base && !platform.erased &&
+      (platform.layer || "foreground") === activeLayer &&
+      point.x >= platform.x - 3 && point.x <= platform.x + platform.w + 3 &&
+      point.y >= platform.y - 8 && point.y <= platform.y + platform.h + 8
+    );
+    if (!target) {
+      showToast("NO STRUCTURE ON THIS SHEET");
+      return;
+    }
+    target.erased = true;
+    spawnDraftBurst(point.x, point.y, 12);
+    updateHud();
+    showToast("STRUCTURE ERASED");
   }
 
   function pointerToWorld(event) {
@@ -547,7 +609,7 @@
       showToast("LINE TOO LONG · MAX 260");
       return;
     }
-    if (platforms.filter(platform => platform.custom).length >= maxDraftPlatforms) {
+    if (platforms.filter(platform => platform.custom && !platform.erased).length >= maxDraftPlatforms) {
       showToast("DRAFT LIMIT REACHED · 6 LINES");
       return;
     }
@@ -558,7 +620,7 @@
       showToast("LINE OUTSIDE THE BUILDABLE FIELD");
       return;
     }
-    platforms.push({ x, y, w: length, h: 12, custom: true });
+    platforms.push({ x, y, w: length, h: 12, custom: true, layer: activeLayer });
     spawnDraftBurst(x + length / 2, y, 14);
     updateHud();
     showToast("ARCHITECTURE REDRAWN");
@@ -585,7 +647,15 @@
     level.width += section.shift;
     floorPlatform.w = level.width;
     section.folded = true;
-    hiddenAreas[section.hiddenArea].revealed = true;
+    const area = hiddenAreas[section.hiddenArea];
+    area.revealed = true;
+    if (!area.platform) {
+      area.platform = {
+        x: area.x + 10, y: area.y + area.h - 12, w: area.w - 20, h: 12,
+        layer: "hidden", hiddenAreaPlatform: true
+      };
+      platforms.push(area.platform);
+    }
     updateCamera(fixedStep * 2);
     spawnDraftBurst(section.anchorX, 360, 28);
     updateHud();
@@ -693,6 +763,7 @@
     const centerX = rotatingRoom.x + rotatingRoom.w / 2;
     const centerY = rotatingRoom.y + rotatingRoom.h / 2;
     ctx.save();
+    ctx.globalAlpha = activeLayer === "construction" ? 1 : .22;
     ctx.translate(centerX, centerY);
     ctx.rotate(rotatingRoom.angle);
     ctx.translate(-centerX, -centerY);
@@ -775,6 +846,7 @@
   }
 
   function drawHiddenAreas() {
+    if (activeLayer !== "hidden") return;
     for (const area of hiddenAreas) {
       if (!area.revealed) continue;
       ctx.save();
@@ -832,6 +904,8 @@
 
   function drawPlatforms() {
     for (const p of platforms) {
+      if (p.erased) continue;
+      ctx.globalAlpha = p.layer === "shared" || p.layer === activeLayer ? 1 : .2;
       ctx.fillStyle = p.custom ? "#e5d7ba" : p.base ? "#ded6c2" : colors.sageLight;
       ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.fillStyle = p.custom ? colors.orange : p.base ? colors.sage : "#8e9c82";
@@ -870,6 +944,7 @@
       for (let x = p.x + 8; !p.base && !p.stair && !p.custom && x < p.x + p.w; x += 18) {
         ctx.beginPath(); ctx.moveTo(x, p.y + 6); ctx.lineTo(x + 7, p.y + 6); ctx.stroke();
       }
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -936,6 +1011,7 @@
       const y = glyph.y + bob;
       const glow = .18 + (Math.sin(sceneTime * 3 + glyph.y) + 1) * .08;
       ctx.save();
+      ctx.globalAlpha = glyph.layer === activeLayer ? 1 : .22;
       ctx.shadowColor = colors.orange;
       ctx.shadowBlur = 10;
       ctx.fillStyle = `rgba(189, 91, 60, ${glow})`;
@@ -1121,6 +1197,9 @@
   document.querySelectorAll("[data-back-home]").forEach(button => {
     button.addEventListener("click", () => showMenu("home"));
   });
+  layerTabs.forEach(button => {
+    button.addEventListener("click", () => setLayer(button.dataset.layer, true));
+  });
   reducedMotionInput.addEventListener("change", () => {
     reducedMotion = reducedMotionInput.checked;
     draw();
@@ -1131,14 +1210,21 @@
   });
 
   canvas.addEventListener("pointerdown", event => {
-    if (!running || !draftMode) return;
+    if (!running) return;
     event.preventDefault();
-    draftStart = pointerToWorld(event);
-    draftCurrent = draftStart;
-    canvas.setPointerCapture(event.pointerId);
+    const point = pointerToWorld(event);
+    if (eraseMode) {
+      erasePlatformAt(point);
+      return;
+    }
+    if (draftMode) {
+      draftStart = point;
+      draftCurrent = draftStart;
+      canvas.setPointerCapture(event.pointerId);
+    }
   });
   canvas.addEventListener("pointermove", event => {
-    if (draftMode) draftCurrent = pointerToWorld(event);
+    if (draftMode || eraseMode) draftCurrent = pointerToWorld(event);
   });
   canvas.addEventListener("pointerup", event => {
     if (!draftStart || !draftMode) return;
@@ -1153,7 +1239,7 @@
     draftCurrent = null;
   });
   canvas.addEventListener("contextmenu", event => {
-    if (draftMode) event.preventDefault();
+    if (draftMode || eraseMode) event.preventDefault();
   });
 
   window.addEventListener("keydown", event => {
@@ -1165,6 +1251,14 @@
     }
     if (key === "q" && running) {
       setDraftMode(!draftMode, true);
+      return;
+    }
+    if (key === "e" && running) {
+      setEraseMode(!eraseMode, true);
+      return;
+    }
+    if (key === "1" || key === "2" || key === "3") {
+      if (running) setLayer(["foreground", "construction", "hidden"][Number(key) - 1], true);
       return;
     }
     if (key === "f" && running) {

@@ -16,6 +16,8 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - **Q**, then click/touch-drag — draw a horizontal platform (54–260 units); draw several at different heights to make stairs
 - **F** near a marked fold seam — fold a distant section closer and uncover a hidden folio
 - **T** near the marked building — rotate its room to rearrange ledges and open an alternate route
+- **E**, then click/tap a platform — erase it from the selected world sheet
+- **1 / 2 / 3** — switch Foreground, Construction, and Hidden sheets
 - Collect all three glyphs, then reach the chronogate.
 - **☰** — open the menu; **↻** — restart the sector.
 
@@ -27,7 +29,8 @@ glyphs, walking dust, and drafting particles when objects are collected. Redraw
 supports up to six custom platforms per run. Fold seams can be activated twice
 per run; each fold connects a longer route and reveals an optional hidden glyph.
 The marked archive can be turned between two orientations to change its
-platform layout.
+platform layout. Platforms on inactive sheets appear as faint guides and are
+not solid until their sheet is selected; erased structures return on restart.
 
 ## Project structure
 
