@@ -10,6 +10,7 @@
   const reducedMotionInput = document.querySelector("#reduced-motion");
   const draftHint = document.querySelector("#draft-hint");
   const drawCount = document.querySelector("#draw-count");
+  const foldCount = document.querySelector("#fold-count");
   const statusLabel = document.querySelector("#status-label");
   const status = document.querySelector(".system-status");
   const timeReadout = document.querySelector("#time-readout");
@@ -73,6 +74,20 @@
     gate: { x: 1665, y: 330, w: 46, h: 69 }
   };
   const { platforms, hazards, glyphs, gate } = level;
+  const foldSections = [
+    { anchorX: 600, cutoffX: 1200, shift: -220, hiddenArea: 0, folded: false },
+    { anchorX: 1210, cutoffX: 1260, shift: -140, hiddenArea: 1, folded: false }
+  ];
+  const hiddenAreas = [
+    { x: 1040, y: 198, w: 112, h: 141, glyphX: 1095, glyphY: 270, symbol: "✧", revealed: false, collected: false },
+    { x: 1540, y: 170, w: 126, h: 169, glyphX: 1603, glyphY: 244, symbol: "✣", revealed: false, collected: false }
+  ];
+  const originalWorldX = new Map(
+    [...platforms, ...hazards, ...glyphs, gate].map(object => [object, object.x])
+  );
+  const originalHiddenX = new Map(hiddenAreas.map(area => [area, { x: area.x, glyphX: area.glyphX }]));
+  const originalLevelWidth = level.width;
+  const floorPlatform = platforms.find(platform => platform.base);
   const keys = new Set();
   const history = [];
   const historySeconds = 3.2;
@@ -125,6 +140,16 @@
     for (let i = platforms.length - 1; i >= 0; i--) {
       if (platforms[i].custom) platforms.splice(i, 1);
     }
+    originalWorldX.forEach((x, object) => { object.x = x; });
+    originalHiddenX.forEach((position, area) => {
+      area.x = position.x;
+      area.glyphX = position.glyphX;
+      area.revealed = false;
+      area.collected = false;
+    });
+    foldSections.forEach(section => { section.folded = false; });
+    level.width = originalLevelWidth;
+    floorPlatform.w = originalLevelWidth;
     history.length = 0;
     traces.length = 0;
     particles.length = 0;
@@ -286,6 +311,14 @@
         showToast("GLYPH RECOVERED · " + glyph.symbol);
       }
     }
+    for (const area of hiddenAreas) {
+      if (area.revealed && !area.collected &&
+        Math.hypot(player.x + player.w / 2 - area.glyphX, player.y + player.h / 2 - area.glyphY) < 30) {
+        area.collected = true;
+        spawnDraftBurst(area.glyphX, area.glyphY, 18);
+        showToast("HIDDEN FOLIO FOUND · " + area.symbol);
+      }
+    }
     if (glyphs.every(glyph => glyph.collected) &&
       rectsOverlap(player.x, player.y, player.w, player.h, gate.x, gate.y, gate.w, gate.h)) {
       win();
@@ -426,6 +459,7 @@
     chargeLabel.textContent = percent + "%";
     const drawnCount = platforms.filter(platform => platform.custom).length;
     drawCount.textContent = `${drawnCount}/${maxDraftPlatforms}`;
+    foldCount.textContent = `${foldSections.filter(section => section.folded).length}/${foldSections.length}`;
     coordX.textContent = String(Math.round(player.x)).padStart(3, "0");
     coordY.textContent = String(Math.round(player.y)).padStart(3, "0");
   }
@@ -488,6 +522,34 @@
     showToast("ARCHITECTURE REDRAWN");
   }
 
+  function foldNearestSection() {
+    const playerX = player.x + player.w / 2;
+    const section = foldSections.find(candidate =>
+      !candidate.folded && Math.abs(playerX - candidate.anchorX) <= 125
+    );
+    if (!section) {
+      showToast("MOVE CLOSE TO A FOLD SEAM");
+      return;
+    }
+
+    const worldObjects = [...platforms, ...hazards, ...glyphs, gate];
+    for (const object of worldObjects) {
+      if (object.x >= section.cutoffX) object.x += section.shift;
+    }
+    for (const area of hiddenAreas) {
+      if (area.x >= section.cutoffX) area.x += section.shift;
+      if (area.glyphX >= section.cutoffX) area.glyphX += section.shift;
+    }
+    level.width += section.shift;
+    floorPlatform.w = level.width;
+    section.folded = true;
+    hiddenAreas[section.hiddenArea].revealed = true;
+    updateCamera(fixedStep * 2);
+    spawnDraftBurst(section.anchorX, 360, 28);
+    updateHud();
+    showToast("WORLD FOLDED · HIDDEN FOLIO REVEALED");
+  }
+
   function draw() {
     ctx.clearRect(0, 0, W, H);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -500,6 +562,8 @@
     ctx.save();
     ctx.translate(-cameraX, 0);
     drawBlueprintBackdrop();
+    drawFoldMarkers();
+    drawHiddenAreas();
     drawPlatforms();
     drawDraftPreview();
     drawHazards();
@@ -579,6 +643,89 @@
     ctx.beginPath(); ctx.moveTo(0, 360); ctx.lineTo(level.width, 360); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
+  }
+
+  function drawFoldMarkers() {
+    ctx.save();
+    ctx.lineWidth = 1;
+    for (const section of foldSections) {
+      ctx.strokeStyle = section.folded ? "rgba(189, 91, 60, .72)" : "rgba(120, 138, 112, .62)";
+      ctx.fillStyle = section.folded ? colors.orange : colors.sage;
+      ctx.setLineDash(section.folded ? [] : [3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(section.anchorX, 90);
+      ctx.lineTo(section.anchorX, 493);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(section.anchorX, 458, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(section.anchorX - 11, 458);
+      ctx.lineTo(section.anchorX + 11, 458);
+      ctx.moveTo(section.anchorX, 447);
+      ctx.lineTo(section.anchorX, 469);
+      ctx.stroke();
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText(section.folded ? "FOLDED" : "F / FOLD", section.anchorX + 13, 461);
+    }
+    ctx.restore();
+  }
+
+  function drawHiddenAreas() {
+    for (const area of hiddenAreas) {
+      if (!area.revealed) continue;
+      ctx.save();
+      ctx.strokeStyle = "rgba(120, 138, 112, .78)";
+      ctx.fillStyle = "rgba(120, 138, 112, .07)";
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(area.x, area.y + area.h);
+      ctx.lineTo(area.x, area.y + 24);
+      ctx.quadraticCurveTo(area.x, area.y, area.x + area.w / 2, area.y);
+      ctx.quadraticCurveTo(area.x + area.w, area.y, area.x + area.w, area.y + 24);
+      ctx.lineTo(area.x + area.w, area.y + area.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(56, 55, 47, .28)";
+      ctx.beginPath();
+      ctx.moveTo(area.x + 10, area.y + area.h - 12);
+      ctx.lineTo(area.x + area.w - 10, area.y + area.h - 12);
+      for (let x = area.x + 16; x < area.x + area.w - 8; x += 16) {
+        ctx.moveTo(x, area.y + 35);
+        ctx.lineTo(x, area.y + area.h - 14);
+      }
+      ctx.stroke();
+      ctx.fillStyle = colors.sage;
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText("HIDDEN FOLIO", area.x + 10, area.y + area.h + 12);
+
+      if (!area.collected) {
+        const bob = reducedMotion ? 0 : Math.sin(sceneTime * 2.2 + area.glyphX) * 3;
+        ctx.shadowColor = colors.orange;
+        ctx.shadowBlur = 9;
+        ctx.fillStyle = "rgba(189, 91, 60, .18)";
+        ctx.beginPath();
+        ctx.arc(area.glyphX, area.glyphY + bob, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = colors.orange;
+        ctx.beginPath();
+        ctx.arc(area.glyphX, area.glyphY + bob, 10, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = colors.orange;
+        ctx.font = "15px 'DM Serif Display', Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(area.symbol, area.glyphX, area.glyphY + bob);
+        ctx.textAlign = "start";
+        ctx.textBaseline = "alphabetic";
+      }
+      ctx.restore();
+    }
   }
 
   function drawPlatforms() {
@@ -916,6 +1063,10 @@
     }
     if (key === "q" && running) {
       setDraftMode(!draftMode, true);
+      return;
+    }
+    if (key === "f" && running) {
+      foldNearestSection();
       return;
     }
     if (running && ["arrowleft", "arrowright", "arrowup", " "].includes(key)) event.preventDefault();

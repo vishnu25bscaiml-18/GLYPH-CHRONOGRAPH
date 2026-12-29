@@ -248,7 +248,7 @@ button.level-card:hover { border-color: var(--sage); background: rgba(120, 138, 
 .glyph-count { display: flex; gap: 3px; color: #817c6e; font-size: 9px; }
 .glyph-count b { color: var(--ink); font-weight: 400; }
 .ability-panel { min-width: 0; flex: 1.2; display: grid; gap: 6px; }
-.ability-row { display: flex; align-items: center; gap: 9px; }
+.ability-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ability-chip { display: flex; align-items: center; gap: 4px; color: #625e53; font: 7px var(--mono); }
 .ability-chip kbd { padding: 3px 4px; border: 1px solid rgba(48, 47, 42, .25); background: rgba(255, 255, 255, .25); color: var(--sage); font: 7px var(--mono); }
 .ability-chip b { font-weight: 400; }
@@ -282,6 +282,7 @@ button.level-card:hover { border-color: var(--sage); background: rgba(120, 138, 
 .movement-icon { font-size: 8px; }
 .rewind-icon { font-size: 17px; }
 .draw-icon { color: var(--orange); font-size: 17px; }
+.fold-icon { color: var(--orange); font-size: 16px; }
 .control-group b { display: block; color: #48463e; font: 9px var(--mono); letter-spacing: .05em; }
 .control-group small { display: block; margin-top: 4px; color: #777366; font-size: 9px; }
 .footer-note { margin-left: auto; color: #8c8677; font-size: 8px; letter-spacing: .12em; }
@@ -304,7 +305,7 @@ button.level-card:hover { border-color: var(--sage); background: rgba(120, 138, 
   .objective-panel { flex: 1 1 54%; }
   .glyph-progress { flex: 1 1 32%; gap: 7px; }
   .ability-panel { flex: 1 1 64%; }
-  .ability-row { flex-wrap: wrap; gap: 6px; }
+  .ability-row { gap: 6px; }
   .game-actions { flex: 0 0 auto; }
   .bottom-label { font-size: 7px; }
   .glyph-slots { gap: 3px; }
