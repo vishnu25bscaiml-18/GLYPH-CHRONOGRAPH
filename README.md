@@ -12,6 +12,7 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - Chapters unlock in order when the previous chapter's chronogate is reached; unlocks and completions are saved in this browser. **Start Game** continues at the first unlocked, unfinished chapter.
 - Chapter completion shows the recovered glyphs and puzzle-study total, with next chapter, replay, and chapter index options.
 - Press **Escape** during a run to pause; choose **Continue** to resume.
+- Open the interactive sketchbook from the menu or HUD, or press **I**. Review chapter glyphs, architectural plates, puzzle documents, and the active clue; press **I** or **Return to Fieldwork** to resume a paused run.
 - **A / D** or **← / →** — move
 - **Space / W / ↑** — jump
 - **Hold R** — rewind your recent movement

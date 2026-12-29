@@ -59,9 +59,10 @@
                       <div class="menu-actions">
                         <button class="menu-button primary-menu-button" id="start-button" type="button"><span>01</span> START GAME <b>↗</b></button>
                         <button class="menu-button" id="continue-button" type="button" disabled><span>02</span> CONTINUE <b>↗</b></button>
-                        <button class="menu-button" data-open-screen="levels" type="button"><span>03</span> LEVEL SELECTION <b>↗</b></button>
-                        <button class="menu-button" data-open-screen="settings" type="button"><span>04</span> SETTINGS <b>↗</b></button>
-                        <button class="menu-button" data-open-screen="credits" type="button"><span>05</span> CREDITS <b>↗</b></button>
+                        <button class="menu-button" data-open-screen="sketchbook" type="button"><span>03</span> SKETCHBOOK & INVENTORY <b>↗</b></button>
+                        <button class="menu-button" data-open-screen="levels" type="button"><span>04</span> LEVEL SELECTION <b>↗</b></button>
+                        <button class="menu-button" data-open-screen="settings" type="button"><span>05</span> SETTINGS <b>↗</b></button>
+                        <button class="menu-button" data-open-screen="credits" type="button"><span>06</span> CREDITS <b>↗</b></button>
                       </div>
                     </div>
                     <div class="menu-illustration" aria-hidden="true">
@@ -127,6 +128,65 @@
                     <button class="menu-button" data-back-home type="button"><span>04</span> FIELD NOTES <b>↗</b></button>
                   </div>
                 </section>
+                <section class="menu-screen" id="sketchbook-screen" data-screen="sketchbook" hidden aria-labelledby="sketchbook-title">
+                  <h2 class="screen-title" id="sketchbook-title">Field <em>sketchbook.</em></h2>
+                  <p class="screen-intro" id="sketchbook-caption">Field notes, recovered glyphs, and remembered structures.</p>
+                  <div class="sketchbook-chapters" role="group" aria-label="Choose a chapter record">
+                    <button class="sketchbook-chapter active" type="button" data-sketch-level="1" aria-pressed="true"><span>01</span> CITY</button>
+                    <button class="sketchbook-chapter" type="button" data-sketch-level="2" aria-pressed="false"><span>02</span> FOLDER</button>
+                    <button class="sketchbook-chapter" type="button" data-sketch-level="3" aria-pressed="false"><span>03</span> ARCHIVE</button>
+                    <span class="sketchbook-record-state" id="sketchbook-record-state">FIELD RECORD</span>
+                  </div>
+                  <div class="sketchbook-tabs" role="tablist" aria-label="Sketchbook sections">
+                    <button class="sketchbook-tab active" id="tab-glyphs" type="button" role="tab" aria-selected="true" aria-controls="page-glyphs" data-sketch-tab="glyphs">GLYPHS</button>
+                    <button class="sketchbook-tab" id="tab-drawings" type="button" role="tab" aria-selected="false" aria-controls="page-drawings" data-sketch-tab="drawings">DRAWINGS</button>
+                    <button class="sketchbook-tab" id="tab-documents" type="button" role="tab" aria-selected="false" aria-controls="page-documents" data-sketch-tab="documents">DOCUMENTS & CLUES</button>
+                  </div>
+                  <section class="sketchbook-page" id="page-glyphs" role="tabpanel" aria-labelledby="tab-glyphs" data-sketch-page="glyphs">
+                    <div class="sketchbook-page-heading"><b>GLYPH & ARCHIVE INVENTORY</b><span id="sketchbook-glyph-summary">0 / 5 recovered</span></div>
+                    <div class="sketchbook-glyph-list" id="sketchbook-glyph-list"></div>
+                  </section>
+                  <section class="sketchbook-page" id="page-drawings" role="tabpanel" aria-labelledby="tab-drawings" data-sketch-page="drawings" hidden>
+                    <div class="sketchbook-page-heading"><b>ARCHITECTURAL PLATE</b><span id="sketchbook-drawing-label">PLATE 01</span></div>
+                    <figure class="architecture-plate">
+                      <svg id="architecture-drawing" viewBox="0 0 560 205" role="img" aria-labelledby="architecture-title architecture-description">
+                        <title id="architecture-title">Architectural study</title>
+                        <desc id="architecture-description">A hand-drawn blueprint of the selected chapter.</desc>
+                        <g class="drawing-layer" data-drawing-level="1">
+                          <path d="M28 169H532M53 169V78l42-31 41 31v91m12 0V58l51-26 50 26v111m14 0V99l34-22 35 22v70m22 0V68l45-28 43 28v101" />
+                          <path d="M64 91h60m-53 19h12m18 0h12m-42 19h12m18 0h12M170 73h71m-63 19v77m18-77v77m19-77v77m19-77v77m74-28h29m13 0h27" />
+                          <path class="drawing-accent" d="M270 151h28m12 0h26M77 46l18-14 17 14m198 53 12-10 12 10" />
+                          <path class="drawing-guide" d="M310 143h13m11 0h10m9 0h13" />
+                          <circle class="drawing-accent" cx="118" cy="68" r="8" />
+                        </g>
+                        <g class="drawing-layer" data-drawing-level="2" hidden>
+                          <path d="M28 169H532M54 169V92l39-28 39 28v77m19 0V76l45-27 44 27v93m20 0V91l39-25 40 25v78m22 0V70l45-29 44 29v99" />
+                          <path d="M67 105h51m-44 17h12m17 0h12m-39 17h12m17 0h12m39-46h72m-62 17v59m18-59v59m19-59v59m19-59v59" />
+                          <path class="drawing-accent" d="M47 176l17-10h52l17 10m192-83 26-18 25 18m-23-9 10 8" />
+                          <path class="drawing-guide" d="M269 153h15m10 0h15m10 0h15" />
+                          <path class="drawing-accent" d="M386 56l10-12 10 12-10 12z" />
+                        </g>
+                        <g class="drawing-layer" data-drawing-level="3" hidden>
+                          <path d="M28 169H532M52 169V76l43-29 43 29v93m16 0V54l51-27 51 27v115m19 0V79l43-29 43 29v90m18 0V67l46-28 45 28v102" />
+                          <path d="M61 91h67m-57 18v60m19-60v60m19-60v60m118-95h-67m10 17v78m18-78v78m20-78v78m87-75 31-20m-19 34v61m19-74v74m18-61v61" />
+                          <path class="drawing-accent" d="M72 68l11-12 11 12-11 12zM286 148h35m12 0h39" />
+                          <path class="drawing-guide" d="M360 141l13-10m-5 18 13-10m-4 18 13-10" />
+                          <path class="drawing-accent" d="M414 49l13-11 13 11-13 11z" />
+                        </g>
+                      </svg>
+                      <figcaption id="sketchbook-drawing-note">Bridge study · restore the missing street lines.</figcaption>
+                    </figure>
+                  </section>
+                  <section class="sketchbook-page" id="page-documents" role="tabpanel" aria-labelledby="tab-documents" data-sketch-page="documents" hidden>
+                    <div class="sketchbook-page-heading"><b>FIELD DOCUMENTS</b><span id="sketchbook-document-label">NOTES · 01</span></div>
+                    <p class="sketchbook-live-clue"><span>ACTIVE CLUE</span><b id="sketchbook-clue-text">Search each sheet for the remaining glyphs.</b></p>
+                    <ol class="sketchbook-document-list" id="sketchbook-document-list"></ol>
+                  </section>
+                  <div class="sketchbook-actions">
+                    <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
+                    <button class="back-button" id="resume-sketchbook-button" type="button">RETURN TO FIELDWORK <span>↗</span></button>
+                  </div>
+                </section>
                 <section class="menu-screen" id="settings-screen" data-screen="settings" hidden>
                   <h2 class="screen-title">Field <em>settings.</em></h2>
                   <p class="screen-intro">Tune the notebook to your pace.</p>
@@ -135,7 +195,7 @@
                     <input id="reduced-motion" type="checkbox">
                   </label>
                   <div class="setting-row controls-setting">
-                    <span><b>FIELD CONTROLS</b><small>Move A / D · Jump Space · Draw Q · Erase E · Sheets 1–3</small></span>
+                    <span><b>FIELD CONTROLS</b><small>Move A / D · Jump Space · Draw Q · Erase E · Sheets 1–3 · Sketchbook I</small></span>
                   </div>
                   <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
                 </section>
@@ -145,7 +205,7 @@
                   <div class="credit-list">
                     <p><span>CONCEPT & WORLD</span><b>GLYPH CHRONOGRAPH</b></p>
                     <p><span>ENGINE</span><b>CANVAS · JAVASCRIPT</b></p>
-                    <p><span>TOOLS</span><b>ARROWS / SPACE / Q / E / 1–3 / F / T</b></p>
+                    <p><span>TOOLS</span><b>ARROWS / SPACE / Q / E / 1–3 / F / T / I</b></p>
                   </div>
                   <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
                 </section>
@@ -205,6 +265,7 @@
             </div>
           </div>
           <div class="game-actions">
+            <button class="icon-button" id="sketchbook-button" type="button" aria-label="Open sketchbook" title="Open sketchbook (I)">▤</button>
             <button class="icon-button" id="menu-button" type="button" aria-label="Open menu" title="Open menu">☰</button>
             <button class="icon-button" id="restart-button" type="button" aria-label="Restart game" title="Restart game">↻</button>
           </div>

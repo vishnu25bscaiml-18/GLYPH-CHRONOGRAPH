@@ -28,6 +28,10 @@
   const coordX = document.querySelector("#coord-x");
   const coordY = document.querySelector("#coord-y");
   const glyphSlots = [...document.querySelectorAll(".glyph-slot")];
+  const sketchbookChapterButtons = [...document.querySelectorAll("[data-sketch-level]")];
+  const sketchbookTabButtons = [...document.querySelectorAll("[data-sketch-tab]")];
+  const sketchbookPages = [...document.querySelectorAll("[data-sketch-page]")];
+  const sketchbookResumeButton = document.querySelector("#resume-sketchbook-button");
   const progressionKey = "glyph-chronograph-progression-v1";
 
   const W = 1000;
@@ -293,6 +297,8 @@
   let activeLayer = "foreground";
   let progression = { unlockedLevel: 1, completedLevels: [] };
   let progressionLoadFailed = false;
+  let sketchbookLevel = 1;
+  let sketchbookTab = "glyphs";
 
   function configureLevel(levelNumber) {
     const definition = levelDefinitions[levelNumber];
@@ -456,6 +462,7 @@
 
   function launchGame() {
     running = true;
+    currentScreen = "game";
     lastTime = performance.now();
     accumulator = 0;
     statusLabel.textContent = "CHRONOGRAPH ONLINE";
@@ -485,12 +492,18 @@
   }
 
   function showMenu(screenName) {
+    const canResume = running || (elapsed > 0 && !won);
     running = false;
     rewinding = false;
     keys.clear();
     player.jumpBuffer = 0;
     setDraftMode(false, false);
     currentScreen = screenName;
+    if (screenName === "sketchbook") {
+      sketchbookLevel = selectedLevel;
+      sketchbookResumeButton.disabled = !canResume;
+      renderSketchbook();
+    }
     menuScreens.forEach(screen => {
       const active = screen.dataset.screen === screenName;
       screen.hidden = !active;
@@ -826,6 +839,143 @@
       return "Switch to the Hidden sheet (3) and search the revealed folios.";
     }
     return "The chronogate is open. Follow the orange mark to leave this chapter.";
+  }
+
+  function getSketchbookClue(levelNumber) {
+    if (levelNumber === selectedLevel) return getPuzzleClue();
+    if (progression.completedLevels.includes(levelNumber)) {
+      return "This chapter is filed as complete. Open its plate to revisit the recovered route.";
+    }
+    const requirements = levelDefinitions[levelNumber].requirements;
+    if (requirements.redraw) return "Follow the dashed spans; press Q, then drag across each gap.";
+    if (requirements.fold) return "Stand beside each crease and press F to fold the distant street.";
+    if (requirements.rotation) return "Near the marked apartments, switch to Construction and press T.";
+    if (requirements.erase) return "Select each seal's sheet, press E, then click the marked structure.";
+    if (requirements.hidden) return "Switch to the Hidden sheet (3) and search the revealed folios.";
+    return "Collect all five glyphs, then follow the orange mark to the chronogate.";
+  }
+
+  function renderSketchbook() {
+    const definition = levelDefinitions[sketchbookLevel];
+    const isCurrentRun = sketchbookLevel === selectedLevel;
+    const isArchived = progression.completedLevels.includes(sketchbookLevel);
+    sketchbookChapterButtons.forEach(button => {
+      const active = Number(button.dataset.sketchLevel) === sketchbookLevel;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    document.querySelector("#sketchbook-caption").textContent = definition.description;
+    document.querySelector("#sketchbook-record-state").textContent = isArchived
+      ? "ARCHIVED · COMPLETE"
+      : isCurrentRun ? "LIVE FIELD NOTES"
+        : sketchbookLevel <= progression.unlockedLevel ? "UNSEALED · NOT ENTERED" : "SEALED · PREVIEW";
+    sketchbookTabButtons.forEach(button => {
+      const active = button.dataset.sketchTab === sketchbookTab;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+    });
+    sketchbookPages.forEach(page => { page.hidden = page.dataset.sketchPage !== sketchbookTab; });
+
+    const glyphRecords = isCurrentRun ? glyphs : definition.glyphs;
+    const inventoryRecords = glyphRecords.map((glyph, index) => ({
+      symbol: glyph.symbol,
+      label: `GLYPH 0${index + 1}`,
+      collected: glyph.collected
+    }));
+    if (definition.requirements.hidden) {
+      const archiveRecords = isCurrentRun ? hiddenAreas : definition.hiddenAreas;
+      inventoryRecords.push(...archiveRecords.map((area, index) => ({
+        symbol: area.symbol,
+        label: `ARCHIVE 0${index + 1}`,
+        collected: area.collected
+      })));
+    }
+    const recovered = inventoryRecords.filter(record => isArchived || record.collected).length;
+    document.querySelector("#sketchbook-glyph-summary").textContent = `${recovered} / ${inventoryRecords.length} recovered`;
+    const glyphList = document.querySelector("#sketchbook-glyph-list");
+    glyphList.replaceChildren();
+    inventoryRecords.forEach(record => {
+      const collected = isArchived || record.collected;
+      const card = document.createElement("article");
+      card.className = "sketchbook-glyph" + (collected ? " collected" : "");
+      const symbol = document.createElement("span");
+      symbol.className = "sketchbook-glyph-symbol";
+      symbol.textContent = record.symbol;
+      const name = document.createElement("b");
+      name.textContent = record.label;
+      const state = document.createElement("small");
+      state.textContent = collected ? "RECOVERED" : "TRACE ONLY";
+      card.append(symbol, name, state);
+      glyphList.append(card);
+    });
+
+    document.querySelector("#sketchbook-drawing-label").textContent = `PLATE 0${sketchbookLevel}`;
+    document.querySelector("#architecture-title").textContent = definition.title;
+    document.querySelector("#architecture-description").textContent = definition.description;
+    document.querySelector("#sketchbook-drawing-note").textContent = [
+      "Scaffold elevations · interrupted bridge spans.",
+      "Folded street plan · rotating apartment block.",
+      "Erased hall · concealed archive stacks."
+    ][sketchbookLevel - 1];
+    document.querySelectorAll("[data-drawing-level]").forEach(drawing => {
+      drawing.toggleAttribute("hidden", Number(drawing.dataset.drawingLevel) !== sketchbookLevel);
+    });
+
+    document.querySelector("#sketchbook-document-label").textContent = `NOTES · 0${sketchbookLevel}`;
+    document.querySelector("#sketchbook-clue-text").textContent = getSketchbookClue(sketchbookLevel);
+    const documentList = document.querySelector("#sketchbook-document-list");
+    documentList.replaceChildren();
+    const currentCount = (items, completed) => {
+      if (isArchived) return "FILED";
+      if (!isCurrentRun) return "OPEN IN FIELD";
+      return `${items.filter(completed).length} / ${items.length}`;
+    };
+    const notes = [
+      { text: "Recover the five glyphs before approaching the chronogate.", state: currentCount(glyphRecords, glyph => glyph.collected) }
+    ];
+    if (definition.redrawPuzzles.length) {
+      notes.push({
+        text: `Use Q and drag across ${definition.redrawPuzzles.length} dashed architectural span${definition.redrawPuzzles.length === 1 ? "" : "s"}.`,
+        state: definition.requirements.redraw ? currentCount(isCurrentRun ? redrawPuzzles : definition.redrawPuzzles, puzzle => puzzle.solved) : "OPTIONAL STUDY"
+      });
+    }
+    if (definition.requirements.fold) {
+      notes.push({
+        text: `Press F at each of the ${definition.foldSections.length} marked creases to reveal the folded route.`,
+        state: currentCount(isCurrentRun ? foldSections : definition.foldSections, section => section.folded)
+      });
+    }
+    if (definition.requirements.rotation) {
+      notes.push({
+        text: "Stand near the marked apartments, select Construction, and press T.",
+        state: isArchived ? "FILED" : isCurrentRun ? (rotatingRoom.everRotated ? "TURNED" : "NOT TURNED") : "OPEN IN FIELD"
+      });
+    }
+    if (definition.requirements.erase) {
+      notes.push({
+        text: `Select each seal's sheet, press E, then click both marked seals (${definition.erasePuzzles.length}).`,
+        state: currentCount(isCurrentRun ? erasePuzzles : definition.erasePuzzles, puzzle => puzzle.solved)
+      });
+    }
+    if (definition.requirements.hidden) {
+      notes.push({
+        text: `After folding, switch to Hidden (3) and recover all ${definition.hiddenAreas.length} archive marks.`,
+        state: currentCount(isCurrentRun ? hiddenAreas : definition.hiddenAreas, area => area.collected)
+      });
+    }
+    if (definition.checkpoints.length) {
+      notes.push({ text: `Checkpoint flags preserve a safe return point (${definition.checkpoints.length} in this chapter).`, state: "FIELD AID" });
+    }
+    notes.forEach(note => {
+      const item = document.createElement("li");
+      const body = document.createElement("p");
+      body.textContent = note.text;
+      const state = document.createElement("small");
+      state.textContent = note.state;
+      item.append(body, state);
+      documentList.append(item);
+    });
   }
 
   function isExitOpen() {
@@ -1859,6 +2009,37 @@
     if (selectedLevel < 3) startLevel(selectedLevel + 1);
   });
   document.querySelector("#replay-level-button").addEventListener("click", () => startLevel(selectedLevel));
+  document.querySelector("#sketchbook-button").addEventListener("click", () => showMenu("sketchbook"));
+  sketchbookResumeButton.addEventListener("click", () => {
+    if (won) return;
+    if (elapsed <= 0) launchGame();
+    else continueGame();
+  });
+  sketchbookChapterButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      sketchbookLevel = Number(button.dataset.sketchLevel);
+      renderSketchbook();
+    });
+  });
+  sketchbookTabButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      sketchbookTab = button.dataset.sketchTab;
+      renderSketchbook();
+    });
+    button.addEventListener("keydown", event => {
+      const currentIndex = sketchbookTabButtons.indexOf(button);
+      let nextIndex = currentIndex;
+      if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % sketchbookTabButtons.length;
+      else if (event.key === "ArrowLeft") nextIndex = (currentIndex + sketchbookTabButtons.length - 1) % sketchbookTabButtons.length;
+      else if (event.key === "Home") nextIndex = 0;
+      else if (event.key === "End") nextIndex = sketchbookTabButtons.length - 1;
+      else return;
+      event.preventDefault();
+      sketchbookTab = sketchbookTabButtons[nextIndex].dataset.sketchTab;
+      renderSketchbook();
+      sketchbookTabButtons[nextIndex].focus();
+    });
+  });
   document.querySelectorAll("[data-open-screen]").forEach(button => {
     button.addEventListener("click", () => showMenu(button.dataset.openScreen));
   });
@@ -1912,6 +2093,16 @@
 
   window.addEventListener("keydown", event => {
     const key = event.key.toLowerCase();
+    if (key === "i") {
+      if (currentScreen === "sketchbook") {
+        if (sketchbookResumeButton.disabled) showMenu("home");
+        else if (elapsed <= 0) launchGame();
+        else continueGame();
+      } else {
+        showMenu("sketchbook");
+      }
+      return;
+    }
     if (key === "escape") {
       if (running) showMenu("home");
       else if (currentScreen !== "home") showMenu("home");
