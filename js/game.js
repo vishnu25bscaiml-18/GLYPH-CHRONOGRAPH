@@ -20,6 +20,7 @@
   const glyphTotal = document.querySelector("#glyph-total");
   const objectiveTitle = document.querySelector("#objective-title");
   const objectiveStatus = document.querySelector("#objective-status");
+  const puzzleClue = document.querySelector("#puzzle-clue");
   const checkpointStatus = document.querySelector("#checkpoint-status");
   const chargeBar = document.querySelector("#charge-bar");
   const chargeLabel = document.querySelector("#charge-label");
@@ -27,6 +28,7 @@
   const coordX = document.querySelector("#coord-x");
   const coordY = document.querySelector("#coord-y");
   const glyphSlots = [...document.querySelectorAll(".glyph-slot")];
+  const progressionKey = "glyph-chronograph-progression-v1";
 
   const W = 1000;
   const H = 560;
@@ -283,11 +285,14 @@
   let cameraX = 0;
   let footstepTimer = 0;
   let ambientTimer = 0;
+  let gateHintTimer = 0;
   let draftMode = false;
   let eraseMode = false;
   let draftStart = null;
   let draftCurrent = null;
   let activeLayer = "foreground";
+  let progression = { unlockedLevel: 1, completedLevels: [] };
+  let progressionLoadFailed = false;
 
   function configureLevel(levelNumber) {
     const definition = levelDefinitions[levelNumber];
@@ -327,6 +332,64 @@
     );
   }
 
+  function loadProgression() {
+    try {
+      const saved = window.localStorage.getItem(progressionKey);
+      if (saved === null) return { unlockedLevel: 1, completedLevels: [] };
+      const parsed = JSON.parse(saved);
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.completedLevels)) {
+        throw new TypeError("Saved progression has an invalid shape.");
+      }
+      const completedLevels = [...new Set(parsed.completedLevels.filter(
+        number => Number.isInteger(number) && number >= 1 && number <= 3
+      ))];
+      if (!Number.isInteger(parsed.unlockedLevel) || parsed.unlockedLevel < 1 || parsed.unlockedLevel > 3) {
+        throw new TypeError("Saved progression has an invalid unlock level.");
+      }
+      const completedUnlock = Math.min(3, Math.max(1, ...completedLevels) + (completedLevels.length ? 1 : 0));
+      return {
+        unlockedLevel: Math.max(parsed.unlockedLevel, completedUnlock),
+        completedLevels
+      };
+    } catch (error) {
+      progressionLoadFailed = true;
+      console.error("Could not load saved chapter progression.", error);
+      return { unlockedLevel: 1, completedLevels: [] };
+    }
+  }
+
+  function saveProgression() {
+    try {
+      window.localStorage.setItem(progressionKey, JSON.stringify(progression));
+    } catch (error) {
+      console.error("Could not save chapter progression.", error);
+      showToast("PROGRESS SAVE FAILED · UNLOCKS MAY NOT PERSIST");
+    }
+  }
+
+  function renderLevelCards() {
+    for (let number = 1; number <= 3; number++) {
+      const button = document.querySelector(`#level-${["one", "two", "three"][number - 1]}`);
+      const state = button.querySelector(".level-state");
+      const isUnlocked = number <= progression.unlockedLevel;
+      const isComplete = progression.completedLevels.includes(number);
+      button.disabled = !isUnlocked;
+      button.classList.toggle("available", isUnlocked);
+      button.classList.toggle("locked", !isUnlocked);
+      button.setAttribute("aria-label", isUnlocked
+        ? `Play chapter ${number}${isComplete ? ", completed" : ""}`
+        : `Chapter ${number} locked; complete chapter ${number - 1} first`);
+      state.textContent = isComplete ? "COMPLETE ✓" : isUnlocked ? "AVAILABLE ↗" : `SEALED · COMPLETE 0${number - 1}`;
+    }
+  }
+
+  function nextPlayableLevel() {
+    for (let number = 1; number <= progression.unlockedLevel; number++) {
+      if (!progression.completedLevels.includes(number)) return number;
+    }
+    return progression.unlockedLevel;
+  }
+
   function reset() {
     player.x = spawnPoint.x;
     player.y = spawnPoint.y;
@@ -339,6 +402,7 @@
     cameraX = 0;
     footstepTimer = 0;
     ambientTimer = 0;
+    gateHintTimer = 0;
     draftMode = false;
     eraseMode = false;
     draftStart = null;
@@ -406,6 +470,11 @@
   }
 
   function startLevel(levelNumber) {
+    if (!Number.isInteger(levelNumber) || !levelDefinitions[levelNumber]) return;
+    if (levelNumber > progression.unlockedLevel) {
+      showToast(`CHAPTER ${String(levelNumber).padStart(2, "0")} SEALED · COMPLETE THE PRIOR CHAPTER`);
+      return;
+    }
     configureLevel(levelNumber);
     startNewGame();
   }
@@ -429,7 +498,7 @@
     });
     continueButton.disabled = elapsed <= 0 || won;
     message.classList.remove("hidden");
-    message.setAttribute("aria-label", screenName === "home" ? "Main menu" : screenName);
+    message.setAttribute("aria-label", screenName === "home" ? "Main menu" : screenName === "complete" ? "Chapter complete" : screenName);
     if (elapsed > 0 && !won) statusLabel.textContent = "SEQUENCE PAUSED";
   }
 
@@ -543,10 +612,18 @@
         showToast((selectedLevel === 3 ? "HIDDEN ARCHIVE FOUND · " : "HIDDEN FOLIO FOUND · ") + area.symbol);
       }
     }
-    if (isExitOpen() &&
-      rectsOverlap(player.x, player.y, player.w, player.h, gate.x, gate.y, gate.w, gate.h)) {
-      win();
+    const touchingGate = rectsOverlap(player.x, player.y, player.w, player.h, gate.x, gate.y, gate.w, gate.h);
+    if (touchingGate) {
+      if (isExitOpen()) {
+        win();
+      } else if (gateHintTimer <= 0) {
+        gateHintTimer = 1.2;
+        showToast(getGateHint());
+      }
+    } else {
+      gateHintTimer = 0;
     }
+    gateHintTimer = Math.max(0, gateHintTimer - dt);
 
     if (player.y > H + 50) {
       respawnPlayer();
@@ -684,12 +761,71 @@
   function win() {
     won = true;
     running = false;
-    statusLabel.textContent = "SEQUENCE COMPLETE";
-    showToast("BLUEPRINT RESTORED");
-    document.querySelector("#menu-kicker").textContent = "ALL SYSTEMS RECONNECTED";
-    document.querySelector("#menu-title").innerHTML = "The lines<br><em>remember.</em>";
-    document.querySelector("#menu-description").textContent = levelDefinitions[selectedLevel].completion;
-    showMenu("home");
+    const completed = new Set(progression.completedLevels);
+    completed.add(selectedLevel);
+    progression.completedLevels = [...completed].sort((a, b) => a - b);
+    progression.unlockedLevel = Math.max(progression.unlockedLevel, Math.min(3, selectedLevel + 1));
+    saveProgression();
+    renderLevelCards();
+    statusLabel.textContent = selectedLevel === 3 ? "BLUEPRINT COMPLETE" : "CHAPTER COMPLETE";
+    document.querySelector("#completion-kicker").textContent = selectedLevel === 3
+      ? "THE FULL BLUEPRINT REMEMBERED"
+      : `CHAPTER 0${selectedLevel} COMPLETE · CHAPTER 0${selectedLevel + 1} UNSEALED`;
+    document.querySelector("#completion-title").innerHTML = selectedLevel === 3
+      ? "The lines <em>remember.</em>"
+      : "Blueprint <em>restored.</em>";
+    document.querySelector("#completion-description").textContent = levelDefinitions[selectedLevel].completion;
+    document.querySelector("#completion-glyphs").textContent = `${glyphs.filter(glyph => glyph.collected).length} / ${glyphs.length}`;
+    const requirements = levelDefinitions[selectedLevel].requirements;
+    const studyCount = (requirements.redraw ? redrawPuzzles.filter(puzzle => puzzle.solved).length : 0) +
+      (requirements.fold ? foldSections.filter(section => section.folded).length : 0) +
+      (requirements.rotation && rotatingRoom.everRotated ? 1 : 0) +
+      (requirements.erase ? erasePuzzles.filter(puzzle => puzzle.solved).length : 0) +
+      (requirements.hidden ? hiddenAreas.filter(area => area.collected).length : 0);
+    const totalStudies = (requirements.redraw ? redrawPuzzles.length : 0) +
+      (requirements.fold ? foldSections.length : 0) +
+      Number(requirements.rotation) +
+      (requirements.erase ? erasePuzzles.length : 0) +
+      (requirements.hidden ? hiddenAreas.length : 0);
+    document.querySelector("#completion-studies").textContent = `${studyCount} / ${totalStudies}`;
+    const nextLevelButton = document.querySelector("#next-level-button");
+    nextLevelButton.disabled = selectedLevel >= 3;
+    nextLevelButton.innerHTML = selectedLevel >= 3
+      ? "<span>—</span> ALL CHAPTERS COMPLETE <b>✳</b>"
+      : `<span>0${selectedLevel + 1}</span> NEXT CHAPTER <b>↗</b>`;
+    showMenu("complete");
+  }
+
+  function getGateHint() {
+    const requirements = levelDefinitions[selectedLevel].requirements;
+    if (glyphs.some(glyph => !glyph.collected)) return "CHRONOGATE SEALED · RECOVER EVERY GLYPH";
+    if (requirements.redraw && redrawPuzzles.some(puzzle => !puzzle.solved)) return "CHRONOGATE SEALED · REDRAW THE DASHED SPANS";
+    if (requirements.fold && foldSections.some(section => !section.folded)) return "CHRONOGATE SEALED · FOLD EVERY MARKED CREASE";
+    if (requirements.rotation && !rotatingRoom.everRotated) return "CHRONOGATE SEALED · TURN THE MARKED APARTMENTS";
+    if (requirements.erase && erasePuzzles.some(puzzle => !puzzle.solved)) return "CHRONOGATE SEALED · ERASE BOTH MARKED SEALS";
+    if (requirements.hidden && hiddenAreas.some(area => !area.collected)) return "CHRONOGATE SEALED · FIND THE HIDDEN ARCHIVES";
+    return "CHRONOGATE SEALED · COMPLETE THE BLUEPRINT STUDIES";
+  }
+
+  function getPuzzleClue() {
+    const requirements = levelDefinitions[selectedLevel].requirements;
+    if (glyphs.some(glyph => !glyph.collected)) return "Search each sheet for the remaining glyphs.";
+    if (requirements.redraw && redrawPuzzles.some(puzzle => !puzzle.solved)) {
+      return "Follow the dashed spans; press Q, then drag across each gap.";
+    }
+    if (requirements.fold && foldSections.some(section => !section.folded)) {
+      return "Stand by each crease and press F to fold the distant street.";
+    }
+    if (requirements.rotation && !rotatingRoom.everRotated) {
+      return "Near the marked apartments, press T to turn the room.";
+    }
+    if (requirements.erase && erasePuzzles.some(puzzle => !puzzle.solved)) {
+      return "Select each seal's sheet, press E, then click the marked structure.";
+    }
+    if (requirements.hidden && hiddenAreas.some(area => !area.collected)) {
+      return "Switch to the Hidden sheet (3) and search the revealed folios.";
+    }
+    return "The chronogate is open. Follow the orange mark to leave this chapter.";
   }
 
   function isExitOpen() {
@@ -737,6 +873,7 @@
     objectiveStatus.textContent = isExitOpen()
       ? "All studies complete · chronogate open"
       : `${progress.join(" · ")} · chronogate sealed`;
+    puzzleClue.textContent = getPuzzleClue();
     checkpointStatus.textContent = activeCheckpoint < 0
       ? "CHECKPOINT · NONE"
       : `CHECKPOINT · ${checkpoints[activeCheckpoint].label}`;
@@ -1713,11 +1850,15 @@
     ctx.restore();
   }
 
-  startButton.addEventListener("click", () => startLevel(1));
+  startButton.addEventListener("click", () => startLevel(nextPlayableLevel()));
   continueButton.addEventListener("click", continueGame);
   document.querySelector("#level-one").addEventListener("click", () => startLevel(1));
   document.querySelector("#level-two").addEventListener("click", () => startLevel(2));
   document.querySelector("#level-three").addEventListener("click", () => startLevel(3));
+  document.querySelector("#next-level-button").addEventListener("click", () => {
+    if (selectedLevel < 3) startLevel(selectedLevel + 1);
+  });
+  document.querySelector("#replay-level-button").addEventListener("click", () => startLevel(selectedLevel));
   document.querySelectorAll("[data-open-screen]").forEach(button => {
     button.addEventListener("click", () => showMenu(button.dataset.openScreen));
   });
@@ -1813,8 +1954,11 @@
   });
   window.addEventListener("blur", () => { keys.clear(); rewinding = false; });
 
+  progression = loadProgression();
+  renderLevelCards();
   configureLevel(1);
   reset();
   draw();
   showMenu("home");
+  if (progressionLoadFailed) showToast("SAVED PROGRESS COULD NOT LOAD · STARTING AT CHAPTER 01");
 })();

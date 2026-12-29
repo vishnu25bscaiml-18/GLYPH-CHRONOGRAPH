@@ -9,6 +9,8 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 ## Play
 
 - Choose **Start Game** or open **Level Selection** from the sketchbook menu.
+- Chapters unlock in order when the previous chapter's chronogate is reached; unlocks and completions are saved in this browser. **Start Game** continues at the first unlocked, unfinished chapter.
+- Chapter completion shows the recovered glyphs and puzzle-study total, with next chapter, replay, and chapter index options.
 - Press **Escape** during a run to pause; choose **Continue** to resume.
 - **A / D** or **← / →** — move
 - **Space / W / ↑** — jump
@@ -26,7 +28,7 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - **☰** — open the menu; **↻** — restart the sector.
 
 The settings menu includes a reduced-motion option. The gameplay HUD tracks the
-current objective, collected glyphs, jump, and rewind charge. The camera eases
+current objective, a contextual puzzle clue, collected glyphs, jump, and rewind charge. The camera eases
 along the wider level while keeping the blueprint grid and HUD in place.
 Level 1, **The Unfinished City**, includes incomplete scaffolded buildings,
 broken bridge studies, two checkpoints, climbable stair platforms, road
