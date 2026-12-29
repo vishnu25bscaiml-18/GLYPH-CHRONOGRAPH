@@ -132,7 +132,7 @@
       hiddenAreas: copyRows(hiddenAreas),
       room: { x: 700, y: 160, w: 300, h: 300, hingeX: 850, label: "THE TURNING ARCHIVE" },
       building: { x: 0, y: 145, w: 260, h: 348, label: "THE ERASED HALL" },
-      requirements: { redraw: false, fold: false, rotation: false, erase: false, hidden: false }
+      requirements: { redraw: true, fold: false, rotation: false, erase: false, hidden: false }
     },
     2: {
       title: "THE FOLDER DISTRICT",
@@ -1298,6 +1298,8 @@
     nextLevelButton.innerHTML = selectedLevel >= 3
       ? "<span>—</span> ALL CHAPTERS COMPLETE <b>✳</b>"
       : `<span>0${selectedLevel + 1}</span> NEXT CHAPTER <b>↗</b>`;
+    document.querySelector("#replay-level-button").innerHTML =
+      `<span>${String(selectedLevel).padStart(2, "0")}</span> REPLAY CHAPTER <b>↻</b>`;
     showMenu("complete");
   }
 
@@ -1939,11 +1941,15 @@
       ...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles, ...erasePuzzles, erasedBuilding
     ];
     for (const object of worldObjects) {
+      if (object.hiddenAreaPlatform) continue;
       if (object.x >= section.cutoffX) object.x += section.shift;
     }
     for (const area of hiddenAreas) {
-      if (area.x >= section.cutoffX) area.x += section.shift;
-      if (area.glyphX >= section.cutoffX) area.glyphX += section.shift;
+      if (area.x >= section.cutoffX) {
+        area.x += section.shift;
+        area.glyphX += section.shift;
+        if (area.platform) area.platform.x += section.shift;
+      }
     }
     level.width += section.shift;
     floorPlatform.w = level.width;
