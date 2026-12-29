@@ -37,7 +37,7 @@
           <div class="run-time">T+ <span id="time-readout">00:00</span></div>
         </div>
         <div class="canvas-wrap">
-          <canvas id="game" width="1000" height="560" aria-label="Glyph Chronograph platform game starring the Draftsman. Use arrow keys or A and D to move, space to jump, hold R to rewind, press Q to draw platforms, and F at fold creases."></canvas>
+          <canvas id="game" width="1000" height="560" aria-label="Glyph Chronograph platform game starring the Draftsman. Use arrow keys or A and D to move, space to jump, hold R to rewind, press Q to draw platforms, F at fold creases, and T near the turning archive."></canvas>
           <div class="screen-vignette" aria-hidden="true"></div>
           <div class="game-message" id="game-message" aria-label="Main menu">
             <div class="menu-shell">
@@ -110,7 +110,7 @@
                     <input id="reduced-motion" type="checkbox">
                   </label>
                   <div class="setting-row controls-setting">
-                    <span><b>FIELD CONTROLS</b><small>Move A / D · Jump Space · Rewind R · Draw Q + drag · Fold F near a seam</small></span>
+                    <span><b>FIELD CONTROLS</b><small>Move A / D · Jump Space · Rewind R · Draw Q · Fold F · Turn T</small></span>
                   </div>
                   <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
                 </section>
@@ -120,7 +120,7 @@
                   <div class="credit-list">
                     <p><span>CONCEPT & WORLD</span><b>GLYPH CHRONOGRAPH</b></p>
                     <p><span>ENGINE</span><b>CANVAS · JAVASCRIPT</b></p>
-                    <p><span>TOOLS</span><b>ARROWS / SPACE / R / Q / F</b></p>
+                    <p><span>TOOLS</span><b>ARROWS / SPACE / R / Q / F / T</b></p>
                   </div>
                   <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
                 </section>
@@ -159,6 +159,8 @@
               <span class="draw-count" id="draw-count">0/6</span>
               <span class="ability-chip"><kbd>F</kbd><b>FOLD</b></span>
               <span class="draw-count" id="fold-count">0/2</span>
+              <span class="ability-chip"><kbd>T</kbd><b>TURN</b></span>
+              <span class="draw-count" id="rotation-state">UPRIGHT</span>
               <div class="rewind-readout">
                 <div class="charge-track" aria-label="Chronocharge"><span id="charge-bar"></span></div>
                 <span class="charge-number" id="charge-label">100%</span>
@@ -188,6 +190,10 @@
         <div class="control-group">
           <span class="control-icon fold-icon">⌁</span>
           <span><b>FOLD</b><small>Press F at a crease</small></span>
+        </div>
+        <div class="control-group">
+          <span class="control-icon turn-icon">↻</span>
+          <span><b>ROTATE</b><small>T near the marked building</small></span>
         </div>
         <div class="control-group">
           <span class="control-icon draw-icon">／</span>

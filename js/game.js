@@ -42,6 +42,7 @@
   const maxFrameDelta = 0.1;
   const maxDraftPlatforms = 6;
   const gravity = 1450;
+  const rotatingRoom = { x: 700, y: 160, w: 300, h: 300, hingeX: 850, rotated: false, angle: 0 };
   const level = {
     width: 1800,
     platforms: [
@@ -49,7 +50,9 @@
       { x: 135, y: 415, w: 155, h: 15 },
       { x: 355, y: 339, w: 165, h: 15 },
       { x: 624, y: 263, w: 157, h: 15 },
-      { x: 830, y: 399, w: 105, h: 15 },
+      { x: 720, y: 415, w: 100, h: 12, roomId: "archive", homeX: 720, homeY: 415 },
+      { x: 820, y: 340, w: 100, h: 12, roomId: "archive", homeX: 820, homeY: 340 },
+      { x: 910, y: 270, w: 90, h: 12, roomId: "archive", homeX: 910, homeY: 270 },
       { x: 960, y: 465, w: 48, h: 12, stair: true },
       { x: 1004, y: 437, w: 48, h: 12, stair: true },
       { x: 1048, y: 409, w: 48, h: 12, stair: true },
@@ -84,6 +87,9 @@
   ];
   const originalWorldX = new Map(
     [...platforms, ...hazards, ...glyphs, gate].map(object => [object, object.x])
+  );
+  const originalWorldY = new Map(
+    [...platforms, ...hazards, ...glyphs, gate].map(object => [object, object.y])
   );
   const originalHiddenX = new Map(hiddenAreas.map(area => [area, { x: area.x, glyphX: area.glyphX }]));
   const originalLevelWidth = level.width;
@@ -141,6 +147,7 @@
       if (platforms[i].custom) platforms.splice(i, 1);
     }
     originalWorldX.forEach((x, object) => { object.x = x; });
+    originalWorldY.forEach((y, object) => { object.y = y; });
     originalHiddenX.forEach((position, area) => {
       area.x = position.x;
       area.glyphX = position.glyphX;
@@ -148,6 +155,8 @@
       area.collected = false;
     });
     foldSections.forEach(section => { section.folded = false; });
+    rotatingRoom.rotated = false;
+    rotatingRoom.angle = 0;
     level.width = originalLevelWidth;
     floorPlatform.w = originalLevelWidth;
     history.length = 0;
@@ -401,6 +410,13 @@
   }
 
   function updateWorldEffects(dt) {
+    const targetAngle = rotatingRoom.rotated ? Math.PI : 0;
+    if (reducedMotion) {
+      rotatingRoom.angle = targetAngle;
+    } else {
+      rotatingRoom.angle += (targetAngle - rotatingRoom.angle) * (1 - Math.exp(-9 * dt));
+      if (Math.abs(targetAngle - rotatingRoom.angle) < .01) rotatingRoom.angle = targetAngle;
+    }
     ambientTimer += dt;
     if (ambientTimer >= .32) {
       ambientTimer = 0;
@@ -425,6 +441,31 @@
       if (particle.life <= 0) particles.splice(i, 1);
     }
     if (particles.length > 180) particles.splice(0, particles.length - 180);
+  }
+
+  function rotateArchive() {
+    const playerX = player.x + player.w / 2;
+    if (Math.abs(playerX - rotatingRoom.hingeX) > 140) {
+      showToast("MOVE CLOSE TO THE ROTATABLE ARCHIVE");
+      return;
+    }
+
+    rotatingRoom.rotated = !rotatingRoom.rotated;
+    const centerX = rotatingRoom.x + rotatingRoom.w / 2;
+    const centerY = rotatingRoom.y + rotatingRoom.h / 2;
+    for (const platform of platforms) {
+      if (platform.roomId !== "archive") continue;
+      if (rotatingRoom.rotated) {
+        platform.x = centerX * 2 - (platform.homeX + platform.w);
+        platform.y = centerY * 2 - (platform.homeY + platform.h);
+      } else {
+        platform.x = platform.homeX;
+        platform.y = platform.homeY;
+      }
+    }
+    spawnDraftBurst(rotatingRoom.hingeX, rotatingRoom.y + rotatingRoom.h / 2, 24);
+    updateHud();
+    showToast(rotatingRoom.rotated ? "ARCHIVE TURNED · NEW ROUTE REVEALED" : "ARCHIVE RETURNED · ORIGINAL ROUTE");
   }
 
   function win() {
@@ -460,6 +501,7 @@
     const drawnCount = platforms.filter(platform => platform.custom).length;
     drawCount.textContent = `${drawnCount}/${maxDraftPlatforms}`;
     foldCount.textContent = `${foldSections.filter(section => section.folded).length}/${foldSections.length}`;
+    document.querySelector("#rotation-state").textContent = rotatingRoom.rotated ? "TURNED" : "UPRIGHT";
     coordX.textContent = String(Math.round(player.x)).padStart(3, "0");
     coordY.textContent = String(Math.round(player.y)).padStart(3, "0");
   }
@@ -562,6 +604,8 @@
     ctx.save();
     ctx.translate(-cameraX, 0);
     drawBlueprintBackdrop();
+    drawRotatingRoom();
+    drawRotationMarker();
     drawFoldMarkers();
     drawHiddenAreas();
     drawPlatforms();
@@ -642,6 +686,64 @@
     ctx.setLineDash([2, 8]);
     ctx.beginPath(); ctx.moveTo(0, 360); ctx.lineTo(level.width, 360); ctx.stroke();
     ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawRotatingRoom() {
+    const centerX = rotatingRoom.x + rotatingRoom.w / 2;
+    const centerY = rotatingRoom.y + rotatingRoom.h / 2;
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.rotate(rotatingRoom.angle);
+    ctx.translate(-centerX, -centerY);
+    ctx.fillStyle = "rgba(120, 138, 112, .055)";
+    ctx.strokeStyle = "rgba(56, 55, 47, .55)";
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(rotatingRoom.x, rotatingRoom.y, rotatingRoom.w, rotatingRoom.h);
+    ctx.strokeRect(rotatingRoom.x, rotatingRoom.y, rotatingRoom.w, rotatingRoom.h);
+    ctx.strokeStyle = "rgba(56, 55, 47, .35)";
+    ctx.strokeRect(rotatingRoom.x + 7, rotatingRoom.y + 7, rotatingRoom.w - 14, rotatingRoom.h - 14);
+    ctx.beginPath();
+    ctx.moveTo(rotatingRoom.x + 20, rotatingRoom.y + 42);
+    ctx.lineTo(rotatingRoom.x + rotatingRoom.w - 20, rotatingRoom.y + 42);
+    ctx.moveTo(rotatingRoom.x + 20, rotatingRoom.y + rotatingRoom.h - 18);
+    ctx.lineTo(rotatingRoom.x + rotatingRoom.w - 20, rotatingRoom.y + rotatingRoom.h - 18);
+    for (let x = rotatingRoom.x + 25; x < rotatingRoom.x + rotatingRoom.w - 20; x += 35) {
+      ctx.rect(x, rotatingRoom.y + 55, 17, 24);
+      ctx.moveTo(x + 8, rotatingRoom.y + 80);
+      ctx.lineTo(x + 8, rotatingRoom.y + rotatingRoom.h - 25);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = colors.orange;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(rotatingRoom.x + 35, rotatingRoom.y + rotatingRoom.h - 18);
+    ctx.lineTo(rotatingRoom.x + 35, rotatingRoom.y + rotatingRoom.h - 88);
+    ctx.quadraticCurveTo(rotatingRoom.x + 35, rotatingRoom.y + rotatingRoom.h - 100, rotatingRoom.x + 48, rotatingRoom.y + rotatingRoom.h - 100);
+    ctx.lineTo(rotatingRoom.x + 78, rotatingRoom.y + rotatingRoom.h - 100);
+    ctx.stroke();
+    ctx.fillStyle = colors.inkSoft;
+    ctx.font = "8px 'DM Mono', monospace";
+    ctx.fillText("THE TURNING ARCHIVE", rotatingRoom.x + 16, rotatingRoom.y + 28);
+    ctx.restore();
+  }
+
+  function drawRotationMarker() {
+    ctx.save();
+    ctx.strokeStyle = rotatingRoom.rotated ? colors.orange : colors.sage;
+    ctx.fillStyle = rotatingRoom.rotated ? colors.orange : colors.sage;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(rotatingRoom.hingeX, 458, 12, -.65, Math.PI * 1.55);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(rotatingRoom.hingeX + 8, 448);
+    ctx.lineTo(rotatingRoom.hingeX + 13, 449);
+    ctx.lineTo(rotatingRoom.hingeX + 10, 454);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = "8px 'DM Mono', monospace";
+    ctx.fillText(rotatingRoom.rotated ? "T / TURN BACK" : "T / ROTATE", rotatingRoom.hingeX + 17, 461);
     ctx.restore();
   }
 
@@ -1067,6 +1169,10 @@
     }
     if (key === "f" && running) {
       foldNearestSection();
+      return;
+    }
+    if (key === "t" && running) {
+      rotateArchive();
       return;
     }
     if (running && ["arrowleft", "arrowright", "arrowup", " "].includes(key)) event.preventDefault();
