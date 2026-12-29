@@ -17,8 +17,10 @@
   const status = document.querySelector(".system-status");
   const timeReadout = document.querySelector("#time-readout");
   const glyphCount = document.querySelector("#glyph-count");
+  const glyphTotal = document.querySelector("#glyph-total");
   const objectiveTitle = document.querySelector("#objective-title");
   const objectiveStatus = document.querySelector("#objective-status");
+  const checkpointStatus = document.querySelector("#checkpoint-status");
   const chargeBar = document.querySelector("#charge-bar");
   const chargeLabel = document.querySelector("#charge-label");
   const toast = document.querySelector("#toast");
@@ -74,11 +76,22 @@
     glyphs: [
       { x: 220, y: 380, symbol: "◇", collected: false, layer: "foreground" },
       { x: 438, y: 304, symbol: "⌁", collected: false, layer: "foreground" },
-      { x: 695, y: 228, symbol: "✳", collected: false, layer: "foreground" }
+      { x: 695, y: 228, symbol: "✳", collected: false, layer: "foreground" },
+      { x: 1275, y: 304, symbol: "⌖", collected: false, layer: "foreground" },
+      { x: 1494, y: 228, symbol: "✣", collected: false, layer: "foreground" }
     ],
     gate: { x: 1665, y: 330, w: 46, h: 69 }
   };
   const { platforms, hazards, glyphs, gate } = level;
+  const redrawPuzzles = [
+    { x: 305, y: 444, w: 100, label: "BRIDGE STUDY A", solved: false },
+    { x: 775, y: 444, w: 90, label: "BRIDGE STUDY B", solved: false }
+  ];
+  const checkpoints = [
+    { x: 875, y: 493, label: "FOUNDATION", activated: false },
+    { x: 1380, y: 493, label: "SKYLINE", activated: false }
+  ];
+  let activeCheckpoint = -1;
   const foldSections = [
     { anchorX: 600, cutoffX: 1200, shift: -220, hiddenArea: 0, folded: false },
     { anchorX: 1210, cutoffX: 1260, shift: -140, hiddenArea: 1, folded: false }
@@ -88,10 +101,10 @@
     { x: 1540, y: 170, w: 126, h: 169, glyphX: 1603, glyphY: 244, symbol: "✣", revealed: false, collected: false }
   ];
   const originalWorldX = new Map(
-    [...platforms, ...hazards, ...glyphs, gate].map(object => [object, object.x])
+    [...platforms, ...hazards, ...glyphs, gate, ...checkpoints].map(object => [object, object.x])
   );
   const originalWorldY = new Map(
-    [...platforms, ...hazards, ...glyphs, gate].map(object => [object, object.y])
+    [...platforms, ...hazards, ...glyphs, gate, ...checkpoints].map(object => [object, object.y])
   );
   const originalHiddenX = new Map(hiddenAreas.map(area => [area, { x: area.x, glyphX: area.glyphX }]));
   const originalLevelWidth = level.width;
@@ -149,6 +162,9 @@
     canvas.classList.remove("erase-mode");
     draftHint.classList.remove("visible");
     activeLayer = "foreground";
+    activeCheckpoint = -1;
+    checkpoints.forEach(checkpoint => { checkpoint.activated = false; });
+    redrawPuzzles.forEach(puzzle => { puzzle.solved = false; });
     glyphs.forEach(glyph => { glyph.collected = false; });
     for (let i = platforms.length - 1; i >= 0; i--) {
       if (platforms[i].custom || platforms[i].hiddenAreaPlatform) platforms.splice(i, 1);
@@ -180,7 +196,7 @@
     keys.clear();
     document.querySelector("#menu-kicker").textContent = "A BLUEPRINT IN MOTION";
     document.querySelector("#menu-title").innerHTML = "Glyph<br><em>Chronograph</em>";
-    document.querySelector("#menu-description").textContent = "A lone draftsman has slipped out of time. Find the missing glyphs. Make it whole again.";
+    document.querySelector("#menu-description").textContent = "A lone draftsman has slipped out of time. Restore the broken bridges, recover five glyphs, and redraw the unfinished city.";
     updateHud();
     statusLabel.textContent = "SYSTEM DORMANT";
     status.classList.remove("active");
@@ -310,18 +326,14 @@
 
     for (const hazard of hazards) {
       if (rectsOverlap(player.x + 3, player.y + 5, player.w - 6, player.h - 6, hazard.x, hazard.y + 4, hazard.w, hazard.h)) {
-        player.x = 48;
-        player.y = 447;
-        player.vx = 0;
-        player.vy = 0;
-        player.grounded = false;
-        player.jumpBuffer = 0;
-        player.coyoteTimer = 0;
+        respawnPlayer();
         spawnDraftBurst(player.x + player.w / 2, player.y + player.h - 4, 10);
-        showToast("SIGNAL LOST · RECONSTRUCTING");
+        showToast(activeCheckpoint >= 0 ? "SIGNAL LOST · CHECKPOINT RESTORED" : "SIGNAL LOST · RECONSTRUCTING");
         break;
       }
     }
+
+    activateCheckpoint();
 
     for (const glyph of glyphs) {
       if (glyph.layer === activeLayer && !glyph.collected &&
@@ -345,13 +357,8 @@
     }
 
     if (player.y > H + 50) {
-      player.x = 48;
-      player.y = 447;
-      player.vx = 0;
-      player.vy = 0;
-      player.grounded = false;
-      player.jumpBuffer = 0;
-      player.coyoteTimer = 0;
+      respawnPlayer();
+      showToast(activeCheckpoint >= 0 ? "FOLIO RESTORED · CHECKPOINT" : "FOLIO RESTORED · STARTING PAGE");
     }
 
     updateCamera(dt);
@@ -499,12 +506,16 @@
     timeReadout.textContent = String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
     const found = glyphs.filter(glyph => glyph.collected).length;
     glyphCount.textContent = found;
+    glyphTotal.textContent = glyphs.length;
     glyphSlots.forEach((slot, index) => slot.classList.toggle("collected", glyphs[index].collected));
     const allGlyphsFound = found === glyphs.length;
-    objectiveTitle.textContent = allGlyphsFound ? "Reach the chronogate" : "Recover the three glyphs";
+    objectiveTitle.textContent = allGlyphsFound ? "Reach the chronogate" : "Recover the five glyphs";
     objectiveStatus.textContent = allGlyphsFound
       ? "All glyphs recovered · chronogate open"
       : `${found} of ${glyphs.length} recovered · chronogate sealed`;
+    checkpointStatus.textContent = activeCheckpoint < 0
+      ? "CHECKPOINT · NONE"
+      : `CHECKPOINT · ${checkpoints[activeCheckpoint].label}`;
     const percent = Math.round(charge / maxCharge * 100);
     chargeBar.style.width = percent + "%";
     chargeBar.style.background = percent < 25 ? colors.orange : "";
@@ -620,10 +631,47 @@
       showToast("LINE OUTSIDE THE BUILDABLE FIELD");
       return;
     }
-    platforms.push({ x, y, w: length, h: 12, custom: true, layer: activeLayer });
+    const platform = { x, y, w: length, h: 12, custom: true, layer: activeLayer };
+    platforms.push(platform);
+    const puzzle = redrawPuzzles.find(candidate =>
+      !candidate.solved && activeLayer === "foreground" &&
+      x <= candidate.x + 8 && x + length >= candidate.x + candidate.w - 8 &&
+      Math.abs(y - candidate.y) <= 12
+    );
     spawnDraftBurst(x + length / 2, y, 14);
     updateHud();
-    showToast("ARCHITECTURE REDRAWN");
+    if (puzzle) {
+      puzzle.solved = true;
+      platform.puzzleId = puzzle.label;
+      showToast(puzzle.label + " · BRIDGE RESTORED");
+    } else {
+      showToast("ARCHITECTURE REDRAWN");
+    }
+  }
+
+  function respawnPlayer() {
+    const checkpoint = checkpoints[activeCheckpoint];
+    player.x = checkpoint ? checkpoint.x - player.w / 2 : 48;
+    player.y = 447;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = false;
+    player.jumpBuffer = 0;
+    player.coyoteTimer = 0;
+  }
+
+  function activateCheckpoint() {
+    if (!player.grounded || player.y + player.h < 480) return;
+    const playerCenter = player.x + player.w / 2;
+    const nextIndex = checkpoints.findIndex((checkpoint, index) =>
+      index > activeCheckpoint && Math.abs(playerCenter - checkpoint.x) <= 24
+    );
+    if (nextIndex < 0) return;
+    activeCheckpoint = nextIndex;
+    checkpoints[nextIndex].activated = true;
+    spawnDraftBurst(checkpoints[nextIndex].x, 454, 16);
+    updateHud();
+    showToast("CHECKPOINT SECURED · " + checkpoints[nextIndex].label);
   }
 
   function foldNearestSection() {
@@ -636,7 +684,7 @@
       return;
     }
 
-    const worldObjects = [...platforms, ...hazards, ...glyphs, gate];
+    const worldObjects = [...platforms, ...hazards, ...glyphs, gate, ...checkpoints];
     for (const object of worldObjects) {
       if (object.x >= section.cutoffX) object.x += section.shift;
     }
@@ -674,13 +722,16 @@
     ctx.save();
     ctx.translate(-cameraX, 0);
     drawBlueprintBackdrop();
+    drawUnfinishedCity();
     drawRotatingRoom();
     drawRotationMarker();
     drawFoldMarkers();
+    drawRedrawPuzzles();
     drawHiddenAreas();
     drawPlatforms();
     drawDraftPreview();
     drawHazards();
+    drawCheckpoints();
     drawGate();
     drawGlyphs();
     drawTraces();
@@ -749,13 +800,124 @@
       }
       ctx.fillStyle = "rgba(56, 55, 47, .62)";
       ctx.font = "8px 'DM Mono', monospace";
-      ctx.fillText("ELEVATION  /  -07.04", study.offset + 26, 30);
+      ctx.fillText("ELEVATION  /  +01.01", study.offset + 26, 30);
       ctx.fillText("CHRONO-FIELD  /  ACTIVE", study.offset + 831, 30);
     }
     ctx.strokeStyle = "rgba(189, 91, 60, .4)";
     ctx.setLineDash([2, 8]);
     ctx.beginPath(); ctx.moveTo(0, 360); ctx.lineTo(level.width, 360); ctx.stroke();
     ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function drawUnfinishedCity() {
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 55, 47, .28)";
+    ctx.lineWidth = 1;
+    const sites = [
+      { x: 110, y: 282, w: 128, h: 211 },
+      { x: 1035, y: 204, w: 126, h: 289 },
+      { x: 1450, y: 130, w: 142, h: 363 }
+    ];
+    for (const site of sites) {
+      const { x, y, w, h } = site;
+      ctx.beginPath();
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x, y + 22);
+      ctx.lineTo(x + 24, y + 22);
+      ctx.lineTo(x + 41, y + 9);
+      ctx.lineTo(x + 62, y + 22);
+      ctx.lineTo(x + 84, y + 4);
+      ctx.lineTo(x + 101, y + 19);
+      ctx.moveTo(x + 101, y + 19);
+      ctx.lineTo(x + w, y + 19);
+      ctx.lineTo(x + w, y + h);
+      ctx.moveTo(x, y + 22);
+      ctx.lineTo(x + w, y + 22);
+      for (let floor = y + 62; floor < y + h; floor += 40) {
+        ctx.moveTo(x, floor);
+        ctx.lineTo(x + w, floor);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(120, 138, 112, .42)";
+      for (let post = x + 12; post < x + w; post += 24) {
+        ctx.beginPath();
+        ctx.moveTo(post, y + 22);
+        ctx.lineTo(post, y + h);
+        ctx.moveTo(post, y + 62);
+        ctx.lineTo(post + 20, y + 22);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(56, 55, 47, .28)";
+      ctx.setLineDash([3, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x + 9, y + h - 9);
+      ctx.lineTo(x + w - 9, y + h - 9);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.strokeStyle = "rgba(189, 91, 60, .46)";
+    ctx.beginPath();
+    ctx.moveTo(1178, 205);
+    ctx.lineTo(1178, 130);
+    ctx.lineTo(1080, 130);
+    ctx.moveTo(1110, 130);
+    ctx.lineTo(1080, 154);
+    ctx.moveTo(1178, 130);
+    ctx.lineTo(1198, 145);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(189, 91, 60, .65)";
+    ctx.font = "8px 'DM Mono', monospace";
+    ctx.fillText("UNFINISHED / NO. 01", 1082, 120);
+    ctx.restore();
+  }
+
+  function drawRedrawPuzzles() {
+    ctx.save();
+    for (const puzzle of redrawPuzzles) {
+      ctx.globalAlpha = activeLayer === "foreground" ? 1 : .24;
+      ctx.strokeStyle = puzzle.solved ? colors.sage : colors.orange;
+      ctx.fillStyle = puzzle.solved ? colors.sage : colors.orange;
+      ctx.lineWidth = puzzle.solved ? 1.5 : 1;
+      if (!puzzle.solved) ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(puzzle.x, puzzle.y + 6);
+      ctx.lineTo(puzzle.x + puzzle.w, puzzle.y + 6);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillRect(puzzle.x - 4, puzzle.y, 8, 10);
+      ctx.fillRect(puzzle.x + puzzle.w - 4, puzzle.y, 8, 10);
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText(
+        puzzle.solved ? puzzle.label + " / SEALED" : puzzle.label + " / Q TO DRAW",
+        puzzle.x,
+        puzzle.y - 8
+      );
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawCheckpoints() {
+    ctx.save();
+    for (const checkpoint of checkpoints) {
+      const active = checkpoint.activated;
+      ctx.strokeStyle = active ? colors.orange : "rgba(56, 55, 47, .55)";
+      ctx.fillStyle = active ? colors.orange : colors.sage;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(checkpoint.x, 493);
+      ctx.lineTo(checkpoint.x, 427);
+      ctx.lineTo(checkpoint.x + 17, 433);
+      ctx.lineTo(checkpoint.x, 440);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(checkpoint.x, 493, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText(active ? checkpoint.label + " / SAVED" : "CHECKPOINT / " + checkpoint.label, checkpoint.x + 8, 419);
+    }
     ctx.restore();
   }
 
@@ -1184,13 +1346,13 @@
     }
     ctx.fillStyle = "rgba(56, 55, 47, .72)";
     ctx.font = "8px 'DM Mono', monospace";
-    ctx.fillText("FIG. 07 — TEMPORAL PLATFORM", 25, 532);
+    ctx.fillText("FIG. 01 — TEMPORAL PLATFORM", 25, 532);
     ctx.restore();
   }
 
   startButton.addEventListener("click", startNewGame);
   continueButton.addEventListener("click", continueGame);
-  document.querySelector("#level-seven").addEventListener("click", startNewGame);
+  document.querySelector("#level-one").addEventListener("click", startNewGame);
   document.querySelectorAll("[data-open-screen]").forEach(button => {
     button.addEventListener("click", () => showMenu(button.dataset.openScreen));
   });

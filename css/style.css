@@ -260,6 +260,7 @@ button.level-card:hover { border-color: var(--sage); background: rgba(120, 138, 
 .objective-copy .bottom-label { color: var(--orange); }
 .objective-copy strong { overflow: hidden; color: #48463e; font-size: 11px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .objective-copy small { color: #777366; font: 8px var(--mono); }
+.objective-copy #checkpoint-status { color: var(--sage); }
 .glyph-progress { gap: 12px; }
 .bottom-label { color: #777366; font-size: 8px; letter-spacing: .1em; }
 .glyph-slots { display: flex; gap: 5px; }

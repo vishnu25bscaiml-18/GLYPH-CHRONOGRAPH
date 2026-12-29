@@ -18,15 +18,19 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - **T** near the marked building — rotate its room to rearrange ledges and open an alternate route
 - **E**, then click/tap a platform — erase it from the selected world sheet
 - **1 / 2 / 3** — switch Foreground, Construction, and Hidden sheets
-- Collect all three glyphs, then reach the chronogate.
+- Restore the two broken bridge spans by drawing across their dashed guides in Redraw mode.
+- Touch a checkpoint flag to save your respawn point; hazards and falls return you to the latest flag.
+- Collect all five Level 1 glyphs, then reach the chronogate.
 - **☰** — open the menu; **↻** — restart the sector.
 
 The settings menu includes a reduced-motion option. The gameplay HUD tracks the
 current objective, collected glyphs, jump, and rewind charge. The camera eases
 along the wider level while keeping the blueprint grid and HUD in place.
-The city sketch includes climbable stair platforms, road markings, animated
-glyphs, walking dust, and drafting particles when objects are collected. Redraw
-supports up to six custom platforms per run. Fold seams can be activated twice
+Level 1, **The Unfinished City**, includes incomplete scaffolded buildings,
+broken bridge studies, two checkpoints, climbable stair platforms, road
+markings, five animated glyphs, walking dust, and drafting particles when
+objects are collected. Redraw supports up to six custom platforms per run.
+Fold seams can be activated twice
 per run; each fold connects a longer route and reveals an optional hidden glyph.
 The marked archive can be turned between two orientations to change its
 platform layout. Platforms on inactive sheets appear as faint guides and are

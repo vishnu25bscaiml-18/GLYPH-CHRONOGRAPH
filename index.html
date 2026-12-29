@@ -27,35 +27,35 @@
           <p class="eyebrow"><span>01</span> &nbsp; AN INTERACTIVE BLUEPRINT</p>
           <h1 id="page-title">The world is still<br><em>being drawn.</em></h1>
         </div>
-        <p class="intro-note">A lone draftsman has slipped out of time.<br>Find the missing glyphs. Make it whole again.</p>
+        <p class="intro-note">Level 1: the unfinished city.<br>Restore its bridges. Recover five glyphs.</p>
       </section>
 
       <section class="game-frame" aria-label="Game area">
         <div class="game-topbar">
           <div class="system-status"><span class="status-pip"></span><span id="status-label">SYSTEM DORMANT</span></div>
-          <div class="level-label">SECTOR <strong>07</strong><span> / </span>THE UNFINISHED</div>
+          <div class="level-label">LEVEL <strong>01</strong><span> / </span>THE UNFINISHED CITY</div>
           <div class="run-time">T+ <span id="time-readout">00:00</span></div>
         </div>
         <div class="canvas-wrap">
-          <canvas id="game" width="1000" height="560" aria-label="Glyph Chronograph platform game starring the Draftsman. Use arrow keys or A and D to move, space to jump, hold R to rewind, Q to draw, E to erase, 1 to 3 to switch world sheets, F to fold, and T to rotate the archive."></canvas>
+          <canvas id="game" width="1000" height="560" aria-label="Level 1, the Unfinished City. Restore broken bridges by drawing, reach checkpoints, and collect five glyphs. Use arrow keys or A and D to move, space to jump, hold R to rewind, Q to draw, E to erase, 1 to 3 to switch world sheets, F to fold, and T to rotate the archive."></canvas>
           <div class="screen-vignette" aria-hidden="true"></div>
           <div class="game-message" id="game-message" aria-label="Main menu">
             <div class="menu-shell">
               <div class="menu-spine">
-                <span class="menu-stamp">FIELD<br>NOTE<br><b>07</b></span>
+                <span class="menu-stamp">FIELD<br>NOTE<br><b>01</b></span>
                 <span class="menu-spine-line"></span>
                 <span class="menu-spine-caption">CHRONOGRAPH<br>STUDIES · VOL I</span>
               </div>
               <div class="menu-content">
                 <div class="menu-topline">
                   <span class="message-kicker" id="menu-kicker">A BLUEPRINT IN MOTION</span>
-                  <span class="menu-issue">PLATE 07 <i>✳</i></span>
+                  <span class="menu-issue">PLATE 01 <i>✳</i></span>
                 </div>
                 <section class="menu-screen active" id="home-screen" data-screen="home">
                   <div class="home-layout">
                     <div class="home-copy">
                       <h2 id="menu-title">Glyph<br><em>Chronograph</em></h2>
-                      <p id="menu-description">A lone draftsman has slipped out of time. Find the missing glyphs. Make it whole again.</p>
+                      <p id="menu-description">A lone draftsman has slipped out of time. Restore the broken bridges, recover five glyphs, and redraw the unfinished city.</p>
                       <div class="menu-actions">
                         <button class="menu-button primary-menu-button" id="start-button" type="button"><span>01</span> START GAME <b>↗</b></button>
                         <button class="menu-button" id="continue-button" type="button" disabled><span>02</span> CONTINUE <b>↗</b></button>
@@ -84,9 +84,9 @@
                   <h2 class="screen-title">Choose a <em>chapter.</em></h2>
                   <p class="screen-intro">One fragment is ready to be explored.</p>
                   <div class="level-cards">
-                    <button class="level-card available" id="level-seven" type="button">
-                      <span class="level-number">07</span>
-                      <span class="level-card-copy"><b>THE UNFINISHED</b><small>Three glyphs · Chronogate</small></span>
+                    <button class="level-card available" id="level-one" type="button">
+                      <span class="level-number">01</span>
+                      <span class="level-card-copy"><b>THE UNFINISHED CITY</b><small>Bridge studies · Five glyphs · Checkpoints</small></span>
                       <span class="level-state">AVAILABLE ↗</span>
                     </button>
                     <div class="level-card locked">
@@ -144,8 +144,9 @@
             <span class="objective-number">01</span>
             <div class="objective-copy">
               <span class="bottom-label">CURRENT OBJECTIVE</span>
-              <strong id="objective-title">Recover the three glyphs</strong>
+              <strong id="objective-title">Recover the five glyphs</strong>
               <small id="objective-status">0 of 3 recovered · chronogate sealed</small>
+              <small id="checkpoint-status">CHECKPOINT · NONE</small>
             </div>
           </div>
           <div class="glyph-progress">
@@ -154,8 +155,10 @@
               <span class="glyph-slot" data-glyph="0">◇</span>
               <span class="glyph-slot" data-glyph="1">⌁</span>
               <span class="glyph-slot" data-glyph="2">✳</span>
+              <span class="glyph-slot" data-glyph="3">⌖</span>
+              <span class="glyph-slot" data-glyph="4">✣</span>
             </div>
-            <span class="glyph-count"><b id="glyph-count">0</b><span>/3</span></span>
+            <span class="glyph-count"><b id="glyph-count">0</b><span>/<span id="glyph-total">5</span></span></span>
           </div>
           <div class="ability-panel">
             <span class="bottom-label">FIELD ABILITIES</span>
