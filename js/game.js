@@ -18,6 +18,8 @@
 
   const W = 1000;
   const H = 560;
+  const fixedStep = 1 / 60;
+  const maxFrameDelta = 0.1;
   const gravity = 1450;
   const platforms = [
     { x: 0, y: 493, w: 1000, h: 67, base: true },
@@ -52,6 +54,7 @@
   let running = false;
   let won = false;
   let lastTime = 0;
+  let accumulator = 0;
   let elapsed = 0;
   let charge = maxCharge;
   let rewinding = false;
@@ -73,6 +76,7 @@
     won = false;
     running = false;
     rewinding = false;
+    accumulator = 0;
     keys.clear();
     updateHud();
     statusLabel.textContent = "SYSTEM DORMANT";
@@ -87,6 +91,7 @@
     if (won) reset();
     running = true;
     lastTime = performance.now();
+    accumulator = 0;
     statusLabel.textContent = "CHRONOGRAPH ONLINE";
     status.classList.add("active");
     message.classList.add("hidden");
@@ -95,14 +100,18 @@
 
   function loop(now) {
     if (!running) return;
-    const dt = Math.min((now - lastTime) / 1000, 0.035);
+    const frameDelta = Math.min((now - lastTime) / 1000, maxFrameDelta);
     lastTime = now;
-    sceneTime += dt;
-    elapsed += dt;
-    update(dt);
+    accumulator += frameDelta;
+    while (accumulator >= fixedStep && running) {
+      sceneTime += fixedStep;
+      elapsed += fixedStep;
+      update(fixedStep);
+      accumulator -= fixedStep;
+    }
     draw();
     updateHud();
-    requestAnimationFrame(loop);
+    if (running) requestAnimationFrame(loop);
   }
 
   function snapshot() {
