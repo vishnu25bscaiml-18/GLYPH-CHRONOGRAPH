@@ -46,7 +46,7 @@
   const maxFrameDelta = 0.1;
   const maxDraftPlatforms = 6;
   const gravity = 1450;
-  const rotatingRoom = { x: 700, y: 160, w: 300, h: 300, hingeX: 850, rotated: false, angle: 0 };
+  const rotatingRoom = { x: 700, y: 160, w: 300, h: 300, hingeX: 850, label: "THE TURNING ARCHIVE", rotated: false, everRotated: false, angle: 0 };
   const level = {
     width: 1800,
     platforms: [
@@ -83,32 +83,108 @@
     gate: { x: 1665, y: 330, w: 46, h: 69 }
   };
   const { platforms, hazards, glyphs, gate } = level;
-  const redrawPuzzles = [
+  let redrawPuzzles = [
     { x: 305, y: 444, w: 100, label: "BRIDGE STUDY A", solved: false },
     { x: 775, y: 444, w: 90, label: "BRIDGE STUDY B", solved: false }
   ];
-  const checkpoints = [
+  let checkpoints = [
     { x: 875, y: 493, label: "FOUNDATION", activated: false },
     { x: 1380, y: 493, label: "SKYLINE", activated: false }
   ];
   let activeCheckpoint = -1;
-  const foldSections = [
+  let foldSections = [
     { anchorX: 600, cutoffX: 1200, shift: -220, hiddenArea: 0, folded: false },
     { anchorX: 1210, cutoffX: 1260, shift: -140, hiddenArea: 1, folded: false }
   ];
-  const hiddenAreas = [
+  let hiddenAreas = [
     { x: 1040, y: 198, w: 112, h: 141, glyphX: 1095, glyphY: 270, symbol: "✧", revealed: false, collected: false },
     { x: 1540, y: 170, w: 126, h: 169, glyphX: 1603, glyphY: 244, symbol: "✣", revealed: false, collected: false }
   ];
-  const originalWorldX = new Map(
-    [...platforms, ...hazards, ...glyphs, gate, ...checkpoints].map(object => [object, object.x])
-  );
-  const originalWorldY = new Map(
-    [...platforms, ...hazards, ...glyphs, gate, ...checkpoints].map(object => [object, object.y])
-  );
-  const originalHiddenX = new Map(hiddenAreas.map(area => [area, { x: area.x, glyphX: area.glyphX }]));
-  const originalLevelWidth = level.width;
-  const floorPlatform = platforms.find(platform => platform.base);
+  const copyRows = rows => rows.map(row => ({ ...row }));
+  const levelDefinitions = {
+    1: {
+      title: "THE UNFINISHED CITY",
+      description: "Restore the broken bridges, recover five glyphs, and redraw the unfinished city.",
+      completion: "Every glyph is back in place. The unfinished city can finally hold its shape.",
+      width: level.width,
+      spawn: { x: 48, y: 447 },
+      platforms: copyRows(platforms),
+      hazards: copyRows(hazards),
+      glyphs: copyRows(glyphs),
+      gate: { ...gate },
+      redrawPuzzles: copyRows(redrawPuzzles),
+      checkpoints: copyRows(checkpoints),
+      foldSections: copyRows(foldSections),
+      hiddenAreas: copyRows(hiddenAreas),
+      room: { x: 700, y: 160, w: 300, h: 300, hingeX: 850, label: "THE TURNING ARCHIVE" },
+      requirements: { redraw: false, fold: false, rotation: false }
+    },
+    2: {
+      title: "THE FOLDER DISTRICT",
+      description: "Redraw three paper streets, fold the district at its creases, then switch to the Construction sheet and turn the apartments to reach the chronogate.",
+      completion: "The streets align, the apartments turn, and the district remembers its shape.",
+      width: 2000,
+      spawn: { x: 48, y: 447 },
+      platforms: [
+        { x: 0, y: 493, w: 2000, h: 67, base: true, layer: "shared" },
+        { x: 140, y: 413, w: 140, h: 15, layer: "foreground" },
+        { x: 350, y: 343, w: 120, h: 15, layer: "foreground" },
+        { x: 550, y: 413, w: 90, h: 12, roomId: "archive", homeX: 550, homeY: 413, layer: "construction" },
+        { x: 655, y: 333, w: 90, h: 12, roomId: "archive", homeX: 655, homeY: 333, layer: "construction" },
+        { x: 760, y: 253, w: 90, h: 12, roomId: "archive", homeX: 760, homeY: 253, layer: "construction" },
+        { x: 925, y: 413, w: 135, h: 15, layer: "foreground" },
+        { x: 1125, y: 343, w: 145, h: 15, layer: "foreground" },
+        { x: 1340, y: 413, w: 130, h: 15, layer: "foreground" },
+        { x: 1570, y: 343, w: 135, h: 15, layer: "foreground" },
+        { x: 1805, y: 273, w: 140, h: 15, layer: "foreground" }
+      ],
+      hazards: [
+        { x: 285, y: 477, w: 65, h: 16 },
+        { x: 480, y: 477, w: 70, h: 16 },
+        { x: 990, y: 477, w: 70, h: 16 },
+        { x: 1215, y: 477, w: 70, h: 16 },
+        { x: 1470, y: 477, w: 70, h: 16 },
+        { x: 1850, y: 477, w: 70, h: 16 }
+      ],
+      glyphs: [
+        { x: 205, y: 378, symbol: "◇", collected: false, layer: "foreground" },
+        { x: 410, y: 308, symbol: "⌁", collected: false, layer: "foreground" },
+        { x: 700, y: 218, symbol: "✳", collected: false, layer: "foreground" },
+        { x: 1190, y: 308, symbol: "⌖", collected: false, layer: "foreground" },
+        { x: 1640, y: 308, symbol: "✣", collected: false, layer: "foreground" }
+      ],
+      gate: { x: 1960, y: 340, w: 46, h: 69 },
+      redrawPuzzles: [
+        { x: 270, y: 444, w: 100, label: "PAPER STREET / I", solved: false },
+        { x: 1200, y: 444, w: 100, label: "FOLIO SPAN / II", solved: false },
+        { x: 1825, y: 444, w: 110, label: "FOLDED WAY / III", solved: false }
+      ],
+      checkpoints: [
+        { x: 870, y: 493, label: "PAPER GATE", activated: false },
+        { x: 1420, y: 493, label: "TURNING BLOCK", activated: false },
+        { x: 1670, y: 493, label: "LAST CREASE", activated: false }
+      ],
+      foldSections: [
+        { anchorX: 440, cutoffX: 900, shift: -100, hiddenArea: 0, folded: false },
+        { anchorX: 1050, cutoffX: 1280, shift: -100, hiddenArea: 1, folded: false },
+        { anchorX: 1510, cutoffX: 1620, shift: -80, hiddenArea: 2, folded: false }
+      ],
+      hiddenAreas: [
+        { x: 720, y: 185, w: 112, h: 141, glyphX: 776, glyphY: 258, symbol: "✧", revealed: false, collected: false },
+        { x: 1310, y: 175, w: 112, h: 141, glyphX: 1366, glyphY: 248, symbol: "✥", revealed: false, collected: false },
+        { x: 1740, y: 160, w: 112, h: 141, glyphX: 1796, glyphY: 233, symbol: "✦", revealed: false, collected: false }
+      ],
+      room: { x: 530, y: 145, w: 340, h: 320, hingeX: 700, label: "ROTATING APARTMENTS" },
+      requirements: { redraw: true, fold: true, rotation: true }
+    }
+  };
+  let originalWorldX = new Map();
+  let originalWorldY = new Map();
+  let originalHiddenX = new Map();
+  let originalLevelWidth = level.width;
+  let floorPlatform = platforms.find(platform => platform.base);
+  let spawnPoint = { x: 48, y: 447 };
+  let selectedLevel = 1;
   const keys = new Set();
   const history = [];
   const historySeconds = 3.2;
@@ -142,9 +218,43 @@
   let draftCurrent = null;
   let activeLayer = "foreground";
 
+  function configureLevel(levelNumber) {
+    const definition = levelDefinitions[levelNumber];
+    if (!definition) return;
+    selectedLevel = levelNumber;
+    level.width = definition.width;
+    platforms.splice(0, platforms.length, ...copyRows(definition.platforms));
+    hazards.splice(0, hazards.length, ...copyRows(definition.hazards));
+    glyphs.splice(0, glyphs.length, ...copyRows(definition.glyphs));
+    Object.assign(gate, definition.gate);
+    redrawPuzzles = copyRows(definition.redrawPuzzles);
+    checkpoints = copyRows(definition.checkpoints);
+    foldSections = copyRows(definition.foldSections);
+    hiddenAreas = copyRows(definition.hiddenAreas);
+    Object.assign(rotatingRoom, definition.room, { rotated: false, everRotated: false, angle: 0 });
+    spawnPoint = { ...definition.spawn };
+    floorPlatform = platforms.find(platform => platform.base);
+    originalWorldX = new Map(
+      [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles].map(object => [object, object.x])
+    );
+    originalWorldY = new Map(
+      [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles].map(object => [object, object.y])
+    );
+    originalHiddenX = new Map(hiddenAreas.map(area => [area, { x: area.x, glyphX: area.glyphX }]));
+    originalLevelWidth = level.width;
+    document.querySelector(".level-label").innerHTML =
+      `LEVEL <strong>${String(levelNumber).padStart(2, "0")}</strong><span> / </span>${definition.title}`;
+    document.querySelector(".menu-stamp b").textContent = String(levelNumber).padStart(2, "0");
+    document.querySelector(".menu-issue").textContent = `PLATE ${String(levelNumber).padStart(2, "0")} ✳`;
+    canvas.setAttribute(
+      "aria-label",
+      `Level ${levelNumber}, ${definition.title}. ${definition.description} Use arrows or A and D to move, space to jump, Q to redraw, F to fold, T to rotate, and 1 to 3 to switch world sheets.`
+    );
+  }
+
   function reset() {
-    player.x = 48;
-    player.y = 447;
+    player.x = spawnPoint.x;
+    player.y = spawnPoint.y;
     player.vx = 0;
     player.vy = 0;
     player.grounded = false;
@@ -181,6 +291,7 @@
     });
     foldSections.forEach(section => { section.folded = false; });
     rotatingRoom.rotated = false;
+    rotatingRoom.everRotated = false;
     rotatingRoom.angle = 0;
     level.width = originalLevelWidth;
     floorPlatform.w = originalLevelWidth;
@@ -196,7 +307,7 @@
     keys.clear();
     document.querySelector("#menu-kicker").textContent = "A BLUEPRINT IN MOTION";
     document.querySelector("#menu-title").innerHTML = "Glyph<br><em>Chronograph</em>";
-    document.querySelector("#menu-description").textContent = "A lone draftsman has slipped out of time. Restore the broken bridges, recover five glyphs, and redraw the unfinished city.";
+    document.querySelector("#menu-description").textContent = levelDefinitions[selectedLevel].description;
     updateHud();
     statusLabel.textContent = "SYSTEM DORMANT";
     status.classList.remove("active");
@@ -216,6 +327,11 @@
   function startNewGame() {
     reset();
     launchGame();
+  }
+
+  function startLevel(levelNumber) {
+    configureLevel(levelNumber);
+    startNewGame();
   }
 
   function continueGame() {
@@ -351,7 +467,7 @@
         showToast("HIDDEN FOLIO FOUND · " + area.symbol);
       }
     }
-    if (glyphs.every(glyph => glyph.collected) &&
+    if (isExitOpen() &&
       rectsOverlap(player.x, player.y, player.w, player.h, gate.x, gate.y, gate.w, gate.h)) {
       win();
     }
@@ -464,11 +580,12 @@
   function rotateArchive() {
     const playerX = player.x + player.w / 2;
     if (Math.abs(playerX - rotatingRoom.hingeX) > 140) {
-      showToast("MOVE CLOSE TO THE ROTATABLE ARCHIVE");
+      showToast("MOVE CLOSE TO THE " + rotatingRoom.label);
       return;
     }
 
     rotatingRoom.rotated = !rotatingRoom.rotated;
+    if (rotatingRoom.rotated) rotatingRoom.everRotated = true;
     const centerX = rotatingRoom.x + rotatingRoom.w / 2;
     const centerY = rotatingRoom.y + rotatingRoom.h / 2;
     for (const platform of platforms) {
@@ -483,7 +600,9 @@
     }
     spawnDraftBurst(rotatingRoom.hingeX, rotatingRoom.y + rotatingRoom.h / 2, 24);
     updateHud();
-    showToast(rotatingRoom.rotated ? "ARCHIVE TURNED · NEW ROUTE REVEALED" : "ARCHIVE RETURNED · ORIGINAL ROUTE");
+    showToast(rotatingRoom.rotated
+      ? rotatingRoom.label + " TURNED · NEW ROUTE REVEALED"
+      : rotatingRoom.label + " RETURNED · ORIGINAL ROUTE");
   }
 
   function win() {
@@ -493,8 +612,16 @@
     showToast("BLUEPRINT RESTORED");
     document.querySelector("#menu-kicker").textContent = "ALL SYSTEMS RECONNECTED";
     document.querySelector("#menu-title").innerHTML = "The lines<br><em>remember.</em>";
-    document.querySelector("#menu-description").textContent = "Every glyph is back in place. The unfinished world can finally hold its shape.";
+    document.querySelector("#menu-description").textContent = levelDefinitions[selectedLevel].completion;
     showMenu("home");
+  }
+
+  function isExitOpen() {
+    const requirements = levelDefinitions[selectedLevel].requirements;
+    return glyphs.every(glyph => glyph.collected) &&
+      (!requirements.redraw || redrawPuzzles.every(puzzle => puzzle.solved)) &&
+      (!requirements.fold || foldSections.every(section => section.folded)) &&
+      (!requirements.rotation || rotatingRoom.everRotated);
   }
 
   function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -508,11 +635,23 @@
     glyphCount.textContent = found;
     glyphTotal.textContent = glyphs.length;
     glyphSlots.forEach((slot, index) => slot.classList.toggle("collected", glyphs[index].collected));
-    const allGlyphsFound = found === glyphs.length;
-    objectiveTitle.textContent = allGlyphsFound ? "Reach the chronogate" : "Recover the five glyphs";
-    objectiveStatus.textContent = allGlyphsFound
-      ? "All glyphs recovered · chronogate open"
-      : `${found} of ${glyphs.length} recovered · chronogate sealed`;
+    const requirements = levelDefinitions[selectedLevel].requirements;
+    objectiveTitle.textContent = isExitOpen()
+      ? "Reach the chronogate"
+      : selectedLevel === 2 ? "Align the Folder District" : "Recover the five glyphs";
+    const progress = [`${found}/${glyphs.length} glyphs`];
+    if (requirements.redraw) {
+      progress.push(`${redrawPuzzles.filter(puzzle => puzzle.solved).length}/${redrawPuzzles.length} spans`);
+    }
+    if (requirements.fold) {
+      progress.push(`${foldSections.filter(section => section.folded).length}/${foldSections.length} folds`);
+    }
+    if (requirements.rotation) {
+      progress.push(rotatingRoom.everRotated ? "apartments turned" : "apartments unturned");
+    }
+    objectiveStatus.textContent = isExitOpen()
+      ? "All studies complete · chronogate open"
+      : `${progress.join(" · ")} · chronogate sealed`;
     checkpointStatus.textContent = activeCheckpoint < 0
       ? "CHECKPOINT · NONE"
       : `CHECKPOINT · ${checkpoints[activeCheckpoint].label}`;
@@ -592,6 +731,10 @@
       return;
     }
     target.erased = true;
+    if (target.puzzleId) {
+      const puzzle = redrawPuzzles.find(candidate => candidate.label === target.puzzleId);
+      if (puzzle) puzzle.solved = false;
+    }
     spawnDraftBurst(point.x, point.y, 12);
     updateHud();
     showToast("STRUCTURE ERASED");
@@ -651,8 +794,8 @@
 
   function respawnPlayer() {
     const checkpoint = checkpoints[activeCheckpoint];
-    player.x = checkpoint ? checkpoint.x - player.w / 2 : 48;
-    player.y = 447;
+    player.x = checkpoint ? checkpoint.x - player.w / 2 : spawnPoint.x;
+    player.y = spawnPoint.y;
     player.vx = 0;
     player.vy = 0;
     player.grounded = false;
@@ -684,7 +827,7 @@
       return;
     }
 
-    const worldObjects = [...platforms, ...hazards, ...glyphs, gate, ...checkpoints];
+    const worldObjects = [...platforms, ...hazards, ...glyphs, gate, ...checkpoints, ...redrawPuzzles];
     for (const object of worldObjects) {
       if (object.x >= section.cutoffX) object.x += section.shift;
     }
@@ -723,6 +866,7 @@
     ctx.translate(-cameraX, 0);
     drawBlueprintBackdrop();
     drawUnfinishedCity();
+    drawFolderStreets();
     drawRotatingRoom();
     drawRotationMarker();
     drawFoldMarkers();
@@ -811,6 +955,7 @@
   }
 
   function drawUnfinishedCity() {
+    if (selectedLevel === 2) return;
     ctx.save();
     ctx.strokeStyle = "rgba(56, 55, 47, .28)";
     ctx.lineWidth = 1;
@@ -870,6 +1015,53 @@
     ctx.fillStyle = "rgba(189, 91, 60, .65)";
     ctx.font = "8px 'DM Mono', monospace";
     ctx.fillText("UNFINISHED / NO. 01", 1082, 120);
+    ctx.restore();
+  }
+
+  function drawFolderStreets() {
+    if (selectedLevel !== 2) return;
+    ctx.save();
+    for (let i = 0; i < foldSections.length; i++) {
+      const section = foldSections[i];
+      ctx.strokeStyle = section.folded ? "rgba(189, 91, 60, .76)" : "rgba(120, 138, 112, .68)";
+      ctx.fillStyle = section.folded ? colors.orange : colors.sage;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash(section.folded ? [] : [4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(section.anchorX, 105);
+      ctx.lineTo(section.anchorX, 493);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(section.anchorX - 36, 493);
+      ctx.lineTo(section.anchorX - 14, 412);
+      ctx.lineTo(section.anchorX + 18, 365);
+      ctx.lineTo(section.anchorX - 14, 318);
+      ctx.lineTo(section.anchorX + 18, 271);
+      ctx.lineTo(section.anchorX - 10, 224);
+      ctx.lineTo(section.anchorX, 180);
+      ctx.stroke();
+      ctx.font = "8px 'DM Mono', monospace";
+      ctx.fillText(
+        section.folded ? "STREET FOLDED" : `F / FOLD ${String(i + 1).padStart(2, "0")}`,
+        section.anchorX + 12,
+        150
+      );
+    }
+
+    ctx.strokeStyle = "rgba(56, 55, 47, .24)";
+    ctx.lineWidth = 1;
+    for (let x = 70; x < level.width; x += 260) {
+      ctx.beginPath();
+      ctx.moveTo(x, 486);
+      ctx.lineTo(x + 24, 486);
+      ctx.moveTo(x + 38, 486);
+      ctx.lineTo(x + 52, 486);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(56, 55, 47, .52)";
+      ctx.font = "7px 'DM Mono', monospace";
+      ctx.fillText("PAPER AVE.", x, 476);
+    }
     ctx.restore();
   }
 
@@ -957,7 +1149,7 @@
     ctx.stroke();
     ctx.fillStyle = colors.inkSoft;
     ctx.font = "8px 'DM Mono', monospace";
-    ctx.fillText("THE TURNING ARCHIVE", rotatingRoom.x + 16, rotatingRoom.y + 28);
+    ctx.fillText(rotatingRoom.label, rotatingRoom.x + 16, rotatingRoom.y + 28);
     ctx.restore();
   }
 
@@ -1144,7 +1336,7 @@
   }
 
   function drawGate() {
-    const ready = glyphs.every(glyph => glyph.collected);
+    const ready = isExitOpen();
     const pulse = reducedMotion ? .5 : (Math.sin(sceneTime * 3) + 1) / 2;
     ctx.save();
     ctx.translate(gate.x, gate.y);
@@ -1350,9 +1542,10 @@
     ctx.restore();
   }
 
-  startButton.addEventListener("click", startNewGame);
+  startButton.addEventListener("click", () => startLevel(1));
   continueButton.addEventListener("click", continueGame);
-  document.querySelector("#level-one").addEventListener("click", startNewGame);
+  document.querySelector("#level-one").addEventListener("click", () => startLevel(1));
+  document.querySelector("#level-two").addEventListener("click", () => startLevel(2));
   document.querySelectorAll("[data-open-screen]").forEach(button => {
     button.addEventListener("click", () => showMenu(button.dataset.openScreen));
   });
@@ -1448,6 +1641,7 @@
   });
   window.addEventListener("blur", () => { keys.clear(); rewinding = false; });
 
+  configureLevel(1);
   reset();
   draw();
   showMenu("home");
