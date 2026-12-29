@@ -30,6 +30,9 @@
     inkSoft: "#726d5e",
     sage: "#788a70",
     sageLight: "#a9b49a",
+    coat: "#d7c6a5",
+    coatLight: "#eee2c9",
+    satchel: "#94714f",
     orange: "#bd5b3c"
   };
   const fixedStep = 1 / 60;
@@ -57,7 +60,7 @@
   const history = [];
   const historySeconds = 3.2;
   const maxCharge = 3.2;
-  const player = { x: 48, y: 453, w: 24, h: 36, vx: 0, vy: 0, grounded: false, facing: 1 };
+  const player = { x: 48, y: 447, w: 30, h: 42, vx: 0, vy: 0, grounded: false, facing: 1 };
   const stars = Array.from({ length: 76 }, (_, i) => ({
     x: (i * 173 + 31) % W,
     y: (i * 97 + 23) % 475,
@@ -79,7 +82,7 @@
 
   function reset() {
     player.x = 48;
-    player.y = 453;
+    player.y = 447;
     player.vx = 0;
     player.vy = 0;
     player.grounded = false;
@@ -96,7 +99,7 @@
     keys.clear();
     document.querySelector("#menu-kicker").textContent = "A BLUEPRINT IN MOTION";
     document.querySelector("#menu-title").innerHTML = "Glyph<br><em>Chronograph</em>";
-    document.querySelector("#menu-description").textContent = "A small machine has slipped out of time. Find the missing glyphs. Make it whole again.";
+    document.querySelector("#menu-description").textContent = "A lone draftsman has slipped out of time. Find the missing glyphs. Make it whole again.";
     updateHud();
     statusLabel.textContent = "SYSTEM DORMANT";
     status.classList.remove("active");
@@ -204,7 +207,7 @@
     for (const hazard of hazards) {
       if (rectsOverlap(player.x + 3, player.y + 5, player.w - 6, player.h - 6, hazard.x, hazard.y + 4, hazard.w, hazard.h)) {
         player.x = 48;
-        player.y = 453;
+        player.y = 447;
         player.vx = 0;
         player.vy = 0;
         showToast("SIGNAL LOST · RECONSTRUCTING");
@@ -225,7 +228,7 @@
 
     if (player.y > H + 50) {
       player.x = 48;
-      player.y = 453;
+      player.y = 447;
       player.vx = 0;
       player.vy = 0;
     }
@@ -447,25 +450,117 @@
     const x = player.x + player.w / 2;
     const y = player.y + player.h / 2;
     const moving = Math.abs(player.vx) > 0;
-    const step = moving && player.grounded && !reducedMotion ? Math.sin(sceneTime * 13) * 2 : 0;
+    const step = moving && player.grounded && !reducedMotion ? Math.sin(sceneTime * 13) * 1.5 : 0;
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(player.facing, 1);
     if (rewinding) ctx.globalAlpha = .68;
-    ctx.shadowColor = rewinding ? colors.orange : colors.sage;
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = colors.sageLight;
-    ctx.fillRect(-8, -12, 16, 24);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = colors.ink;
-    ctx.fillRect(-4, -7, 8, 5);
+
+    ctx.fillStyle = "rgba(56, 55, 47, .12)";
+    ctx.beginPath();
+    ctx.ellipse(0, 22, 14, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = 1.2;
+    ctx.fillStyle = colors.satchel;
+    ctx.beginPath();
+    ctx.moveTo(-9, -1); ctx.lineTo(-16, 1); ctx.lineTo(-17, 12);
+    ctx.quadraticCurveTo(-13, 16, -7, 12); ctx.lineTo(-6, 2); ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(238, 226, 201, .8)";
+    ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.moveTo(-15, 5); ctx.lineTo(-8, 5); ctx.stroke();
     ctx.fillStyle = colors.orange;
-    ctx.fillRect(player.facing * 1, -6, 3, 3);
-    ctx.fillStyle = colors.sage;
-    ctx.fillRect(-7, 11, 5, 7 + step);
-    ctx.fillRect(2, 11, 5, 7 - step);
-    ctx.strokeStyle = "rgba(56, 55, 47, .85)";
+    ctx.fillRect(-13, 7, 2, 2);
+
+    ctx.fillStyle = "#393a36";
+    ctx.strokeStyle = colors.ink;
     ctx.lineWidth = 1;
-    ctx.strokeRect(-11, -16, 22, 35);
+    ctx.beginPath();
+    ctx.moveTo(-7, 9); ctx.lineTo(-1, 10); ctx.lineTo(-2, 20 + step);
+    ctx.lineTo(-8, 20 - step); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(1, 10); ctx.lineTo(7, 9); ctx.lineTo(8, 20 - step);
+    ctx.lineTo(2, 20 + step); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#302f2a";
+    ctx.fillRect(-9, 19 - step, 8, 3);
+    ctx.fillRect(1, 19 + step, 8, 3);
+
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = 1.2;
+    ctx.fillStyle = colors.coat;
+    ctx.beginPath();
+    ctx.moveTo(-8, -12); ctx.quadraticCurveTo(-11, -11, -12, -6);
+    ctx.lineTo(-14, 6); ctx.lineTo(-11, 9); ctx.lineTo(-10, 15);
+    ctx.quadraticCurveTo(0, 18, 10, 15); ctx.lineTo(11, 8);
+    ctx.lineTo(14, 5); ctx.lineTo(12, -6); ctx.quadraticCurveTo(11, -11, 8, -12);
+    ctx.lineTo(5, -14); ctx.lineTo(-5, -14); ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(56, 55, 47, .45)";
+    ctx.lineWidth = .8;
+    ctx.beginPath();
+    ctx.moveTo(-9, -10); ctx.lineTo(-12.5, 6); ctx.lineTo(-10.5, 15);
+    ctx.moveTo(9, -10); ctx.lineTo(12.5, 5); ctx.lineTo(10.5, 14);
+    ctx.moveTo(-8, -12); ctx.lineTo(-2, -8); ctx.lineTo(0, -11); ctx.lineTo(3, -8); ctx.lineTo(8, -12);
+    ctx.stroke();
+
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-7, -9); ctx.lineTo(7, 12); ctx.stroke();
+    ctx.fillStyle = colors.coatLight;
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(0, -7); ctx.lineTo(-2, -2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -12); ctx.lineTo(0, -7); ctx.lineTo(3, -2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = colors.ink;
+    ctx.beginPath(); ctx.arc(1, 1, .8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3, 7, .8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = colors.inkSoft;
+    ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.moveTo(-8, 5); ctx.quadraticCurveTo(-5, 4, -3, 6); ctx.lineTo(-4, 10); ctx.stroke();
+    ctx.strokeStyle = colors.orange;
+    ctx.beginPath(); ctx.moveTo(6, 4); ctx.quadraticCurveTo(8, 3, 10, 4); ctx.stroke();
+
+    ctx.fillStyle = "#d9b99a";
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = .9;
+    ctx.beginPath(); ctx.ellipse(0, -18, 5.2, 6.1, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#4a4038";
+    ctx.beginPath();
+    ctx.moveTo(-5, -19); ctx.quadraticCurveTo(-5, -25, 0, -24);
+    ctx.quadraticCurveTo(5, -24, 5, -19); ctx.quadraticCurveTo(0, -21, -5, -19);
+    ctx.fill();
+    ctx.fillStyle = colors.ink;
+    ctx.fillRect(1.7, -18, 1, 1);
+
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(10, -3); ctx.lineTo(16, -24); ctx.stroke();
+    ctx.strokeStyle = colors.coatLight;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(10, -3); ctx.lineTo(16, -24); ctx.stroke();
+    ctx.strokeStyle = colors.orange;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(13.7, -15.8); ctx.lineTo(15, -20.2); ctx.stroke();
+    ctx.fillStyle = colors.ink;
+    ctx.beginPath(); ctx.moveTo(15, -20); ctx.lineTo(16, -24); ctx.lineTo(17, -20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d9b99a";
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.arc(10, -3, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.strokeStyle = "rgba(56, 55, 47, .35)";
+    ctx.lineWidth = .7;
+    ctx.beginPath();
+    ctx.moveTo(-12, -5); ctx.lineTo(-13, -3);
+    ctx.moveTo(11, -8); ctx.lineTo(12, -6);
+    ctx.moveTo(-3, 13); ctx.lineTo(-2, 14);
+    ctx.stroke();
     ctx.restore();
   }
 

@@ -1,6 +1,6 @@
 # GLYPH CHRONOGRAPH — the living BLUEPRINT
 
-A tiny, dependency-free 2D platform game built with HTML, CSS, JavaScript, and Canvas.
+A tiny, dependency-free 2D platform game built with HTML, CSS, JavaScript, and Canvas. Play as the Draftsman, a sketchbook explorer in an oversized coat with a satchel and mechanical pencil.
 
 ## Run it
 
