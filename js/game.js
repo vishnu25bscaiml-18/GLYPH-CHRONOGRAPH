@@ -60,7 +60,7 @@
   const history = [];
   const historySeconds = 3.2;
   const maxCharge = 3.2;
-  const player = { x: 48, y: 447, w: 30, h: 42, vx: 0, vy: 0, grounded: false, facing: 1 };
+  const player = { x: 48, y: 447, w: 30, h: 42, vx: 0, vy: 0, grounded: false, facing: 1, jumpBuffer: 0, coyoteTimer: 0 };
   const stars = Array.from({ length: 76 }, (_, i) => ({
     x: (i * 173 + 31) % W,
     y: (i * 97 + 23) % 475,
@@ -87,6 +87,8 @@
     player.vy = 0;
     player.grounded = false;
     player.facing = 1;
+    player.jumpBuffer = 0;
+    player.coyoteTimer = 0;
     glyphs.forEach(glyph => { glyph.collected = false; });
     history.length = 0;
     traces.length = 0;
@@ -130,6 +132,7 @@
     running = false;
     rewinding = false;
     keys.clear();
+    player.jumpBuffer = 0;
     currentScreen = screenName;
     menuScreens.forEach(screen => {
       const active = screen.dataset.screen === screenName;
@@ -159,7 +162,11 @@
   }
 
   function snapshot() {
-    return { x: player.x, y: player.y, vx: player.vx, vy: player.vy, grounded: player.grounded, facing: player.facing };
+    return {
+      x: player.x, y: player.y, vx: player.vx, vy: player.vy,
+      grounded: player.grounded, facing: player.facing,
+      jumpBuffer: player.jumpBuffer, coyoteTimer: player.coyoteTimer
+    };
   }
 
   function update(dt) {
@@ -178,20 +185,34 @@
     charge = Math.min(maxCharge, charge + dt * .34);
     const left = keys.has("arrowleft") || keys.has("a");
     const right = keys.has("arrowright") || keys.has("d");
-    const jump = keys.has("arrowup") || keys.has("w") || keys.has(" ");
     const speed = 248;
-    player.vx = (right ? 1 : 0) - (left ? 1 : 0);
-    player.vx *= speed;
-    if (player.vx !== 0) player.facing = Math.sign(player.vx);
-    if (jump && player.grounded) {
+    const direction = (right ? 1 : 0) - (left ? 1 : 0);
+    const targetVx = direction * speed;
+    const acceleration = direction === 0 ? 2400 : player.grounded ? 1900 : 1300;
+    const velocityChange = Math.max(-acceleration * dt, Math.min(acceleration * dt, targetVx - player.vx));
+    player.vx += velocityChange;
+    if (Math.abs(player.vx) > 8) player.facing = Math.sign(player.vx);
+    player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+    player.coyoteTimer = player.grounded ? .1 : Math.max(0, player.coyoteTimer - dt);
+    if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
       player.vy = -570;
       player.grounded = false;
+      player.jumpBuffer = 0;
+      player.coyoteTimer = 0;
     }
     player.vy += gravity * dt;
     const previousBottom = player.y + player.h;
-    player.x += player.vx * dt;
+    const nextX = player.x + player.vx * dt;
     player.y += player.vy * dt;
-    player.x = Math.max(9, Math.min(W - player.w - 9, player.x));
+    if (nextX < 9) {
+      player.x = 9;
+      player.vx = Math.max(0, player.vx);
+    } else if (nextX > W - player.w - 9) {
+      player.x = W - player.w - 9;
+      player.vx = Math.min(0, player.vx);
+    } else {
+      player.x = nextX;
+    }
     player.grounded = false;
 
     for (const platform of platforms) {
@@ -210,6 +231,9 @@
         player.y = 447;
         player.vx = 0;
         player.vy = 0;
+        player.grounded = false;
+        player.jumpBuffer = 0;
+        player.coyoteTimer = 0;
         showToast("SIGNAL LOST · RECONSTRUCTING");
         break;
       }
@@ -231,6 +255,9 @@
       player.y = 447;
       player.vx = 0;
       player.vy = 0;
+      player.grounded = false;
+      player.jumpBuffer = 0;
+      player.coyoteTimer = 0;
     }
 
     if (!rewinding) {
@@ -608,6 +635,7 @@
       rewinding = true;
       showToast("TIME REVERSED");
     }
+    if (!keys.has(key) && ["arrowup", "w", " "].includes(key)) player.jumpBuffer = .12;
     keys.add(key);
   });
 
