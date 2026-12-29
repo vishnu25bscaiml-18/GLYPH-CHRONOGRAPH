@@ -300,6 +300,9 @@ button.level-card:disabled { cursor: not-allowed; }
 .setting-row b { color: #49473e; font: 8px var(--mono); letter-spacing: .08em; }
 .setting-row small { color: #777366; font-size: 10px; }
 .setting-row input { width: 17px; height: 17px; accent-color: var(--sage); }
+.setting-row input[type="range"] { width: 120px; height: 16px; }
+.sound-volume-row output { float: right; margin-left: 10px; color: var(--orange); font-weight: 400; }
+.settings-save-note { margin: 8px 3px 0; color: #777366; font: 7px/1.5 var(--mono); letter-spacing: .04em; }
 .controls-setting { border-bottom: 1px solid rgba(48, 47, 42, .18); }
 .credit-list { margin-top: 17px; }
 .credit-list p { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 3px; border-top: 1px solid rgba(48, 47, 42, .18); }

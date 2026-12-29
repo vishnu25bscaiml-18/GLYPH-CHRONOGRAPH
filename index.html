@@ -225,9 +225,18 @@
                     <span><b>QUIET THE PAGE</b><small>Reduce ambient movement and glyph animation.</small></span>
                     <input id="reduced-motion" type="checkbox">
                   </label>
+                  <label class="setting-row" for="sound-enabled">
+                    <span><b>BLUEPRINT SOUND</b><small>Atmospheric score and field sound effects.</small></span>
+                    <input id="sound-enabled" type="checkbox" checked>
+                  </label>
+                  <label class="setting-row sound-volume-row" for="sound-volume">
+                    <span><b>ROOM TONE <output id="sound-volume-value">35%</output></b><small>Set the music and effect level.</small></span>
+                    <input id="sound-volume" type="range" min="0" max="1" step="0.05" value="0.35">
+                  </label>
                   <div class="setting-row controls-setting">
                     <span><b>FIELD CONTROLS</b><small>Move A / D · Jump Space · Draw Q · Erase E · Sheets 1–3 · Sketchbook I</small></span>
                   </div>
+                  <p class="settings-save-note">Progress, checkpoints, glyphs, ability records, and settings save in this browser.</p>
                   <button class="back-button" data-back-home type="button">← BACK TO FIELD NOTES</button>
                 </section>
                 <section class="menu-screen" id="credits-screen" data-screen="credits" hidden>

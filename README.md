@@ -10,6 +10,8 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 
 - Choose **Start Game** or open **Level Selection** from the sketchbook menu.
 - Chapters unlock in order when the previous chapter's chronogate is reached; unlocks and completions are saved in this browser. **Start Game** continues at the first unlocked, unfinished chapter.
+- **Continue** resumes the most recent saved run, including its world sheet, player position, checkpoint, puzzle state, and collected glyphs/archives. Run state autosaves during play and when the page is left.
+- The sound setting controls procedural ambient music, footsteps, pencil strokes, paper folds, and eraser sounds. Sound, volume, reduced motion, and the current ability-unlock record are saved locally.
 - Chapter completion shows the recovered glyphs and puzzle-study total, with next chapter, replay, and chapter index options.
 - Press **Escape** during a run to pause; choose **Continue** to resume.
 - Open the interactive sketchbook from the menu or HUD, or press **I**. Review chapter glyphs, architectural plates, puzzle documents, and the active clue; press **I** or **Return to Fieldwork** to resume a paused run.

@@ -8,6 +8,9 @@
   const message = document.querySelector("#game-message");
   const menuScreens = [...document.querySelectorAll(".menu-screen")];
   const reducedMotionInput = document.querySelector("#reduced-motion");
+  const soundEnabledInput = document.querySelector("#sound-enabled");
+  const soundVolumeInput = document.querySelector("#sound-volume");
+  const soundVolumeValue = document.querySelector("#sound-volume-value");
   const draftHint = document.querySelector("#draft-hint");
   const drawCount = document.querySelector("#draw-count");
   const foldCount = document.querySelector("#fold-count");
@@ -33,6 +36,8 @@
   const sketchbookPages = [...document.querySelectorAll("[data-sketch-page]")];
   const sketchbookResumeButton = document.querySelector("#resume-sketchbook-button");
   const progressionKey = "glyph-chronograph-progression-v1";
+  const abilityIds = ["jump", "rewind", "redraw", "fold", "rotate", "erase", "layers"];
+  const defaultSettings = { reducedMotion: false, soundEnabled: true, soundVolume: 0.35 };
 
   const W = 1000;
   const H = 560;
@@ -296,12 +301,26 @@
   let draftStart = null;
   let draftCurrent = null;
   let activeLayer = "foreground";
-  let progression = { unlockedLevel: 1, completedLevels: [], journals: {} };
+  let progression = {
+    unlockedLevel: 1, completedLevels: [], journals: {},
+    unlockedAbilities: [...abilityIds], settings: { ...defaultSettings }, currentRun: null
+  };
   let progressionLoadFailed = false;
   let progressionNeedsMigration = false;
+  let savedRunRestoreFailed = false;
   let sketchbookLevel = 1;
   let sketchbookTab = "glyphs";
   let journalFocus = null;
+  let hasSavedRun = false;
+  let soundEnabled = defaultSettings.soundEnabled;
+  let soundVolume = defaultSettings.soundVolume;
+  let audioContext = null;
+  let masterGain = null;
+  let musicGain = null;
+  let effectsGain = null;
+  let audioNoiseBuffer = null;
+  let musicStarted = false;
+  let autosaveTimer = 0;
   const storyClueCatalog = [
     { id: "origin", title: "The first line", text: "The city is not broken. It is unfinished; every missing stroke is an invitation." },
     { id: "glyph-memory", title: "Glyph memory", text: "A glyph is a small anchor. It keeps one fragment of the blueprint from drifting away." },
@@ -355,7 +374,12 @@
   function loadProgression() {
     try {
       const saved = window.localStorage.getItem(progressionKey);
-      if (saved === null) return { unlockedLevel: 1, completedLevels: [], journals: {} };
+      if (saved === null) {
+        return {
+          unlockedLevel: 1, completedLevels: [], journals: {}, unlockedAbilities: [...abilityIds],
+          settings: { ...defaultSettings }, currentRun: null
+        };
+      }
       const parsed = JSON.parse(saved);
       if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.completedLevels)) {
         throw new TypeError("Saved progression has an invalid shape.");
@@ -367,6 +391,25 @@
         throw new TypeError("Saved progression has an invalid unlock level.");
       }
       const completedUnlock = Math.min(3, Math.max(1, ...completedLevels) + (completedLevels.length ? 1 : 0));
+      const settings = { ...defaultSettings, ...(parsed.settings || {}) };
+      if (parsed.settings !== undefined && (!parsed.settings || typeof parsed.settings !== "object" || Array.isArray(parsed.settings))) {
+        throw new TypeError("Saved player settings have an invalid shape.");
+      }
+      if (typeof settings.reducedMotion !== "boolean" || typeof settings.soundEnabled !== "boolean" ||
+        typeof settings.soundVolume !== "number" || !Number.isFinite(settings.soundVolume) ||
+        settings.soundVolume < 0 || settings.soundVolume > 1) {
+        throw new TypeError("Saved player settings contain invalid values.");
+      }
+      if (parsed.unlockedAbilities !== undefined && !Array.isArray(parsed.unlockedAbilities)) {
+        throw new TypeError("Saved ability unlocks have an invalid shape.");
+      }
+      const unlockedAbilities = parsed.unlockedAbilities === undefined
+        ? [...abilityIds]
+        : [...new Set(parsed.unlockedAbilities.filter(ability => abilityIds.includes(ability)))];
+      if (parsed.currentRun !== undefined && parsed.currentRun !== null &&
+        (typeof parsed.currentRun !== "object" || Array.isArray(parsed.currentRun))) {
+        throw new TypeError("Saved run has an invalid shape.");
+      }
       if (parsed.journals !== undefined &&
         (!parsed.journals || typeof parsed.journals !== "object" || Array.isArray(parsed.journals))) {
         throw new TypeError("Saved journal records have an invalid shape.");
@@ -437,12 +480,18 @@
       return {
         unlockedLevel: Math.max(parsed.unlockedLevel, completedUnlock),
         completedLevels,
-        journals
+        journals,
+        unlockedAbilities,
+        settings,
+        currentRun: parsed.currentRun || null
       };
     } catch (error) {
       progressionLoadFailed = true;
       console.error("Could not load saved chapter progression.", error);
-      return { unlockedLevel: 1, completedLevels: [], journals: {} };
+      return {
+        unlockedLevel: 1, completedLevels: [], journals: {}, unlockedAbilities: [...abilityIds],
+        settings: { ...defaultSettings }, currentRun: null
+      };
     }
   }
 
@@ -472,8 +521,311 @@
       window.localStorage.setItem(progressionKey, JSON.stringify(progression));
     } catch (error) {
       console.error("Could not save chapter progression.", error);
-      showToast("PROGRESS SAVE FAILED · UNLOCKS MAY NOT PERSIST");
+      showToast("SAVE FAILED · PROGRESS MAY NOT PERSIST");
     }
+  }
+
+  function getRunSnapshot() {
+    return {
+      level: selectedLevel,
+      player: {
+        x: player.x, y: player.y, vx: player.vx, vy: player.vy,
+        grounded: player.grounded, facing: player.facing
+      },
+      elapsed,
+      charge,
+      activeLayer,
+      activeCheckpoint,
+      levelWidth: level.width,
+      platforms: platforms.map(platform => ({
+        x: platform.x, y: platform.y, w: platform.w, h: platform.h,
+        erased: Boolean(platform.erased),
+        custom: Boolean(platform.custom),
+        hiddenAreaPlatform: Boolean(platform.hiddenAreaPlatform),
+        hiddenAreaIndex: platform.hiddenAreaIndex,
+        layer: platform.layer,
+        puzzleId: platform.puzzleId
+      })),
+      hazards: hazards.map(hazard => ({ x: hazard.x, y: hazard.y })),
+      glyphs: glyphs.map(glyph => ({ x: glyph.x, y: glyph.y, collected: glyph.collected })),
+      gate: { x: gate.x, y: gate.y },
+      redrawPuzzles: redrawPuzzles.map(puzzle => ({ x: puzzle.x, y: puzzle.y, solved: puzzle.solved })),
+      erasePuzzles: erasePuzzles.map(puzzle => ({ x: puzzle.x, y: puzzle.y, solved: puzzle.solved })),
+      checkpoints: checkpoints.map(checkpoint => ({ x: checkpoint.x, activated: checkpoint.activated })),
+      foldSections: foldSections.map(section => ({
+        anchorX: section.anchorX, cutoffX: section.cutoffX, shift: section.shift,
+        hiddenArea: section.hiddenArea, folded: section.folded
+      })),
+      hiddenAreas: hiddenAreas.map(area => ({
+        x: area.x, y: area.y, glyphX: area.glyphX,
+        revealed: area.revealed, collected: area.collected
+      })),
+      room: { rotated: rotatingRoom.rotated, everRotated: rotatingRoom.everRotated },
+      building: { x: erasedBuilding.x, y: erasedBuilding.y }
+    };
+  }
+
+  function restoreSavedRun(saved) {
+    try {
+      if (!saved || !Number.isInteger(saved.level) || !levelDefinitions[saved.level] ||
+        !saved.player || !Number.isFinite(saved.player.x) || !Number.isFinite(saved.player.y) ||
+        !Number.isFinite(saved.player.vx) || !Number.isFinite(saved.player.vy) ||
+        typeof saved.player.grounded !== "boolean" || !Number.isFinite(saved.player.facing) ||
+        !Number.isFinite(saved.elapsed) || saved.elapsed < 0 ||
+        !Number.isFinite(saved.charge) || saved.charge < 0 || saved.charge > maxCharge ||
+        !["foreground", "construction", "hidden"].includes(saved.activeLayer) ||
+        !Number.isInteger(saved.activeCheckpoint) || !Number.isFinite(saved.levelWidth)) {
+        throw new TypeError("Saved run has invalid player or campaign values.");
+      }
+      configureLevel(saved.level);
+      reset();
+      const basePlatformCount = levelDefinitions[saved.level].platforms.length;
+      if (!Array.isArray(saved.platforms) || saved.platforms.length < basePlatformCount ||
+        saved.platforms.length > basePlatformCount + maxDraftPlatforms + hiddenAreas.length) {
+        throw new TypeError("Saved run has an invalid platform list.");
+      }
+      for (const [name, target, numericFields, booleanFields] of [
+        ["hazards", hazards, ["x", "y"], []],
+        ["glyphs", glyphs, ["x", "y"], ["collected"]],
+        ["redrawPuzzles", redrawPuzzles, ["x", "y"], ["solved"]],
+        ["erasePuzzles", erasePuzzles, ["x", "y"], ["solved"]],
+        ["checkpoints", checkpoints, ["x"], ["activated"]],
+        ["foldSections", foldSections, ["anchorX", "cutoffX", "shift"], ["folded"]],
+        ["hiddenAreas", hiddenAreas, ["x", "y", "glyphX"], ["revealed", "collected"]]
+      ]) {
+        const rows = saved[name];
+        if (!Array.isArray(rows) || rows.length !== target.length ||
+          rows.some(row => !row || typeof row !== "object" ||
+            numericFields.some(field => !Number.isFinite(row[field])) ||
+            booleanFields.some(field => typeof row[field] !== "boolean"))) {
+          throw new TypeError(`Saved run has invalid ${name} state.`);
+        }
+      }
+      saved.platforms.forEach((platform, index) => {
+        if (!platform || !Number.isFinite(platform.x) || !Number.isFinite(platform.y) ||
+          !Number.isFinite(platform.w) || !Number.isFinite(platform.h) ||
+          typeof platform.erased !== "boolean" || typeof platform.custom !== "boolean" ||
+          typeof platform.hiddenAreaPlatform !== "boolean") {
+          throw new TypeError("Saved run contains an invalid platform.");
+        }
+        if (index < basePlatformCount) Object.assign(platforms[index], platform);
+        else platforms.push({ ...platform });
+      });
+      hazards.forEach((hazard, index) => Object.assign(hazard, saved.hazards[index]));
+      glyphs.forEach((glyph, index) => Object.assign(glyph, saved.glyphs[index]));
+      redrawPuzzles.forEach((puzzle, index) => Object.assign(puzzle, saved.redrawPuzzles[index]));
+      erasePuzzles.forEach((puzzle, index) => Object.assign(puzzle, saved.erasePuzzles[index]));
+      checkpoints.forEach((checkpoint, index) => Object.assign(checkpoint, saved.checkpoints[index]));
+      foldSections.forEach((section, index) => Object.assign(section, saved.foldSections[index]));
+      hiddenAreas.forEach((area, index) => {
+        Object.assign(area, saved.hiddenAreas[index]);
+        area.platform = platforms.find(platform => platform.hiddenAreaPlatform && platform.hiddenAreaIndex === index) || null;
+      });
+      if (!saved.gate || !Number.isFinite(saved.gate.x) || !Number.isFinite(saved.gate.y) ||
+        !saved.room || typeof saved.room.rotated !== "boolean" || typeof saved.room.everRotated !== "boolean" ||
+        !saved.building || !Number.isFinite(saved.building.x) || !Number.isFinite(saved.building.y) ||
+        saved.activeCheckpoint < -1 || saved.activeCheckpoint >= checkpoints.length ||
+        saved.levelWidth < W || saved.levelWidth > originalLevelWidth) {
+        throw new TypeError("Saved run has invalid world state.");
+      }
+      Object.assign(gate, saved.gate);
+      Object.assign(rotatingRoom, saved.room, { angle: saved.room.rotated ? Math.PI : 0 });
+      Object.assign(erasedBuilding, saved.building);
+      level.width = saved.levelWidth;
+      floorPlatform.w = level.width;
+      Object.assign(player, saved.player, { jumpBuffer: 0, coyoteTimer: 0 });
+      activeCheckpoint = saved.activeCheckpoint;
+      activeLayer = saved.activeLayer;
+      elapsed = saved.elapsed;
+      charge = saved.charge;
+      cameraX = Math.max(0, Math.min(level.width - W, player.x + player.w / 2 - W * .42));
+      history.length = 0;
+      traces.length = 0;
+      particles.length = 0;
+      won = false;
+      running = false;
+      rewinding = false;
+      hasSavedRun = true;
+      updateHud();
+      return true;
+    } catch (error) {
+      console.error("Could not restore the saved run.", error);
+      progression.currentRun = null;
+      configureLevel(1);
+      reset();
+      hasSavedRun = false;
+      savedRunRestoreFailed = true;
+      return false;
+    }
+  }
+
+  function saveCurrentRun() {
+    if (!hasSavedRun || won) return;
+    progression.currentRun = getRunSnapshot();
+    autosaveTimer = 0;
+    saveProgression();
+  }
+
+  function updateAutosave(dt) {
+    if (!hasSavedRun || won) return;
+    autosaveTimer += dt;
+    if (autosaveTimer >= 2) saveCurrentRun();
+  }
+
+  function savePlayerSettings() {
+    progression.settings = {
+      reducedMotion,
+      soundEnabled,
+      soundVolume
+    };
+    saveProgression();
+  }
+
+  function applyPlayerSettings() {
+    reducedMotion = progression.settings.reducedMotion;
+    soundEnabled = progression.settings.soundEnabled;
+    soundVolume = progression.settings.soundVolume;
+    reducedMotionInput.checked = reducedMotion;
+    soundEnabledInput.checked = soundEnabled;
+    soundVolumeInput.value = String(soundVolume);
+    soundVolumeInput.disabled = !soundEnabled;
+    soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
+  }
+
+  function startAtmosphericAudio() {
+    if (!soundEnabled) return;
+    if (!audioContext) {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        console.error("Web Audio is not available in this browser.");
+        showToast("WEB AUDIO IS UNAVAILABLE IN THIS BROWSER");
+        return;
+      }
+      try {
+        audioContext = new AudioContextConstructor();
+        masterGain = audioContext.createGain();
+        masterGain.gain.value = soundVolume;
+        masterGain.connect(audioContext.destination);
+        musicGain = audioContext.createGain();
+        musicGain.gain.value = .16;
+        musicGain.connect(masterGain);
+        effectsGain = audioContext.createGain();
+        effectsGain.gain.value = .7;
+        effectsGain.connect(masterGain);
+        audioNoiseBuffer = audioContext.createBuffer(1, Math.floor(audioContext.sampleRate * .3), audioContext.sampleRate);
+        const noise = audioNoiseBuffer.getChannelData(0);
+        for (let index = 0; index < noise.length; index++) noise[index] = Math.random() * 2 - 1;
+      } catch (error) {
+        audioContext = null;
+        masterGain = null;
+        musicGain = null;
+        effectsGain = null;
+        audioNoiseBuffer = null;
+        console.error("Could not initialize atmospheric audio.", error);
+        showToast("SOUND SYSTEM COULD NOT INITIALIZE");
+        return;
+      }
+    }
+
+    if (!musicStarted) {
+      for (const note of [
+        { frequency: 55, type: "sine", gain: .42 },
+        { frequency: 82.41, type: "triangle", gain: .13 },
+        { frequency: 110, type: "sine", gain: .08 }
+      ]) {
+        const oscillator = audioContext.createOscillator();
+        const noteGain = audioContext.createGain();
+        oscillator.type = note.type;
+        oscillator.frequency.value = note.frequency;
+        noteGain.gain.value = note.gain;
+        oscillator.connect(noteGain);
+        noteGain.connect(musicGain);
+        oscillator.start();
+      }
+      const swell = audioContext.createOscillator();
+      const swellGain = audioContext.createGain();
+      swell.frequency.value = .075;
+      swellGain.gain.value = .055;
+      swell.connect(swellGain);
+      swellGain.connect(musicGain.gain);
+      swell.start();
+      musicStarted = true;
+    }
+
+    masterGain.gain.setTargetAtTime(soundVolume, audioContext.currentTime, .08);
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch(error => {
+        console.error("Could not resume atmospheric audio.", error);
+        showToast("SOUND COULD NOT START");
+      });
+    }
+  }
+
+  function playTone(frequency, duration, volume, type) {
+    if (!soundEnabled || !audioContext || !effectsGain) return;
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    const now = audioContext.currentTime;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, now);
+    envelope.gain.setValueAtTime(.001, now);
+    envelope.gain.exponentialRampToValueAtTime(volume, now + .012);
+    envelope.gain.exponentialRampToValueAtTime(.001, now + duration);
+    oscillator.connect(envelope);
+    envelope.connect(effectsGain);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      envelope.disconnect();
+    };
+    oscillator.start(now);
+    oscillator.stop(now + duration + .02);
+  }
+
+  function playNoiseBurst(duration, frequency, volume, endFrequency) {
+    if (!soundEnabled || !audioContext || !effectsGain || !audioNoiseBuffer) return;
+    const source = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const envelope = audioContext.createGain();
+    const now = audioContext.currentTime;
+    source.buffer = audioNoiseBuffer;
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(frequency, now);
+    if (endFrequency) filter.frequency.exponentialRampToValueAtTime(endFrequency, now + duration);
+    filter.Q.value = .65;
+    envelope.gain.setValueAtTime(.001, now);
+    envelope.gain.exponentialRampToValueAtTime(volume, now + .012);
+    envelope.gain.exponentialRampToValueAtTime(.001, now + duration);
+    source.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(effectsGain);
+    source.onended = () => {
+      source.disconnect();
+      filter.disconnect();
+      envelope.disconnect();
+    };
+    source.start(now);
+    source.stop(now + duration + .02);
+  }
+
+  function playFootstepSound() {
+    playTone(82 + Math.random() * 18, .07, .09, "sine");
+    playNoiseBurst(.055, 280, .06, 170);
+  }
+
+  function playPencilSound() {
+    playNoiseBurst(.14, 1800, .08, 620);
+    playTone(520, .09, .035, "triangle");
+  }
+
+  function playPaperFoldSound() {
+    playNoiseBurst(.26, 760, .14, 2400);
+    playNoiseBurst(.12, 1500, .07, 480);
+    playTone(115, .2, .045, "triangle");
+  }
+
+  function playEraseSound() {
+    playNoiseBurst(.2, 1300, .13, 190);
+    playTone(180, .13, .025, "sine");
   }
 
   function renderLevelCards() {
@@ -554,6 +906,8 @@
     running = false;
     rewinding = false;
     accumulator = 0;
+    autosaveTimer = 0;
+    hasSavedRun = false;
     keys.clear();
     document.querySelector("#menu-kicker").textContent = "A BLUEPRINT IN MOTION";
     document.querySelector("#menu-title").innerHTML = "Glyph<br><em>Chronograph</em>";
@@ -565,6 +919,7 @@
   }
 
   function launchGame() {
+    if (soundEnabled) startAtmosphericAudio();
     running = true;
     currentScreen = "game";
     lastTime = performance.now();
@@ -579,6 +934,8 @@
     reset();
     recordJournal(selectedLevel, "locations", "origin");
     recordJournal(selectedLevel, "clues", "origin");
+    hasSavedRun = true;
+    saveCurrentRun();
     launchGame();
   }
 
@@ -593,12 +950,13 @@
   }
 
   function continueGame() {
-    if (elapsed <= 0 || won) return;
+    if (!hasSavedRun || won) return;
     launchGame();
   }
 
   function showMenu(screenName) {
-    const canResume = running || (elapsed > 0 && !won);
+    const canResume = running || hasSavedRun;
+    if (canResume) saveCurrentRun();
     running = false;
     rewinding = false;
     keys.clear();
@@ -615,7 +973,7 @@
       screen.hidden = !active;
       screen.classList.toggle("active", active);
     });
-    continueButton.disabled = elapsed <= 0 || won;
+    continueButton.disabled = !hasSavedRun || won;
     message.classList.remove("hidden");
     message.setAttribute("aria-label", screenName === "home" ? "Main menu" : screenName === "complete" ? "Chapter complete" : screenName);
     if (elapsed > 0 && !won) statusLabel.textContent = "SEQUENCE PAUSED";
@@ -657,6 +1015,7 @@
       if (charge <= 0 || history.length <= 1) rewinding = false;
       updateCamera(dt);
       updateWorldEffects(dt);
+      updateAutosave(dt);
       return;
     }
 
@@ -727,6 +1086,7 @@
         const glyphIndex = glyphs.indexOf(glyph);
         recordJournal(selectedLevel, "locations", `glyph:${glyphIndex}`);
         recordJournal(selectedLevel, "clues", "glyph-memory");
+        saveCurrentRun();
         spawnDraftBurst(glyph.x, glyph.y, 22);
         showToast("GLYPH RECOVERED · " + glyph.symbol);
       }
@@ -740,6 +1100,7 @@
         if (levelDefinitions[selectedLevel].requirements.hidden) {
           recordJournal(selectedLevel, "puzzles", `archive:${archiveIndex}`);
         }
+        saveCurrentRun();
         spawnDraftBurst(area.glyphX, area.glyphY, 18);
         showToast((selectedLevel === 3 ? "HIDDEN ARCHIVE FOUND · " : "HIDDEN FOLIO FOUND · ") + area.symbol);
       }
@@ -785,6 +1146,7 @@
       traces[i].life -= dt;
       if (traces[i].life <= 0) traces.splice(i, 1);
     }
+    updateAutosave(dt);
   }
 
   function updateCamera(dt) {
@@ -814,6 +1176,7 @@
   }
 
   function spawnFootstep(x, y) {
+    playFootstepSound();
     for (let i = 0; i < 3; i++) {
       const lifetime = .22 + Math.random() * .18;
       particles.push({
@@ -892,6 +1255,7 @@
     }
     spawnDraftBurst(rotatingRoom.hingeX, rotatingRoom.y + rotatingRoom.h / 2, 24);
     updateHud();
+    saveCurrentRun();
     showToast(rotatingRoom.rotated
       ? rotatingRoom.label + " TURNED · NEW ROUTE REVEALED"
       : rotatingRoom.label + " RETURNED · ORIGINAL ROUTE");
@@ -900,6 +1264,8 @@
   function win() {
     won = true;
     running = false;
+    hasSavedRun = false;
+    progression.currentRun = null;
     const completed = new Set(progression.completedLevels);
     completed.add(selectedLevel);
     progression.completedLevels = [...completed].sort((a, b) => a - b);
@@ -1435,6 +1801,7 @@
     if (!["foreground", "construction", "hidden"].includes(layerName)) return;
     activeLayer = layerName;
     updateHud();
+    saveCurrentRun();
     if (announce) showToast("WORLD SHEET · " + layerName.toUpperCase());
   }
 
@@ -1450,6 +1817,7 @@
       return;
     }
     target.erased = true;
+    playEraseSound();
     let erasedSeal = null;
     if (target.erasePuzzleId) {
       erasedSeal = erasePuzzles.find(puzzle => puzzle.id === target.erasePuzzleId) || null;
@@ -1467,6 +1835,7 @@
     }
     spawnDraftBurst(point.x, point.y, 12);
     updateHud();
+    saveCurrentRun();
     showToast(erasedSeal ? erasedSeal.label + " ERASED · ARCHIVE UNSEALED" : "STRUCTURE ERASED");
   }
 
@@ -1506,6 +1875,7 @@
     }
     const platform = { x, y, w: length, h: 12, custom: true, layer: activeLayer };
     platforms.push(platform);
+    playPencilSound();
     const puzzle = redrawPuzzles.find(candidate =>
       !candidate.solved && activeLayer === "foreground" &&
       x <= candidate.x + 8 && x + length >= candidate.x + candidate.w - 8 &&
@@ -1524,6 +1894,7 @@
     } else {
       showToast("ARCHITECTURE REDRAWN");
     }
+    saveCurrentRun();
   }
 
   function respawnPlayer() {
@@ -1550,6 +1921,7 @@
     recordJournal(selectedLevel, "clues", "checkpoint");
     spawnDraftBurst(checkpoints[nextIndex].x, 454, 16);
     updateHud();
+    saveCurrentRun();
     showToast("CHECKPOINT SECURED · " + checkpoints[nextIndex].label);
   }
 
@@ -1576,6 +1948,7 @@
     level.width += section.shift;
     floorPlatform.w = level.width;
     section.folded = true;
+    playPaperFoldSound();
     const sectionIndex = foldSections.indexOf(section);
     recordJournal(selectedLevel, "locations", `fold:${sectionIndex}`);
     recordJournal(selectedLevel, "puzzles", `fold:${sectionIndex}`);
@@ -1587,13 +1960,14 @@
     if (!area.platform) {
       area.platform = {
         x: area.x + 10, y: area.y + area.h - 12, w: area.w - 20, h: 12,
-        layer: "hidden", hiddenAreaPlatform: true
+        layer: "hidden", hiddenAreaPlatform: true, hiddenAreaIndex: section.hiddenArea
       };
       platforms.push(area.platform);
     }
     updateCamera(fixedStep * 2);
     spawnDraftBurst(section.anchorX, 360, 28);
     updateHud();
+    saveCurrentRun();
     showToast(selectedLevel === 3
       ? "WORLD FOLDED · HIDDEN ARCHIVE REVEALED"
       : "WORLD FOLDED · HIDDEN FOLIO REVEALED");
@@ -2414,8 +2788,27 @@
   });
   reducedMotionInput.addEventListener("change", () => {
     reducedMotion = reducedMotionInput.checked;
+    savePlayerSettings();
     draw();
   });
+  soundEnabledInput.addEventListener("change", () => {
+    soundEnabled = soundEnabledInput.checked;
+    soundVolumeInput.disabled = !soundEnabled;
+    savePlayerSettings();
+    if (soundEnabled) {
+      startAtmosphericAudio();
+    } else if (masterGain && audioContext) {
+      masterGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
+    }
+  });
+  soundVolumeInput.addEventListener("input", () => {
+    soundVolume = Number(soundVolumeInput.value);
+    soundVolumeValue.textContent = `${Math.round(soundVolume * 100)}%`;
+    if (masterGain && audioContext) {
+      masterGain.gain.setTargetAtTime(soundEnabled ? soundVolume : 0, audioContext.currentTime, .04);
+    }
+  });
+  soundVolumeInput.addEventListener("change", savePlayerSettings);
   document.querySelector("#menu-button").addEventListener("click", () => showMenu("home"));
   document.querySelector("#restart-button").addEventListener("click", () => {
     startNewGame();
@@ -2507,13 +2900,17 @@
     if (key === "r") rewinding = false;
   });
   window.addEventListener("blur", () => { keys.clear(); rewinding = false; });
+  window.addEventListener("pagehide", saveCurrentRun);
 
   progression = loadProgression();
+  applyPlayerSettings();
   renderLevelCards();
   configureLevel(1);
   reset();
+  if (progression.currentRun) restoreSavedRun(progression.currentRun);
   draw();
   showMenu("home");
-  if (progressionNeedsMigration) saveProgression();
+  if (progressionNeedsMigration || savedRunRestoreFailed) saveProgression();
   if (progressionLoadFailed) showToast("SAVED PROGRESS COULD NOT LOAD · STARTING AT CHAPTER 01");
+  else if (savedRunRestoreFailed) showToast("SAVED RUN COULD NOT LOAD · START A FRESH CHAPTER");
 })();
