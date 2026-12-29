@@ -19,6 +19,8 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 The settings menu includes a reduced-motion option. The gameplay HUD tracks the
 current objective, collected glyphs, jump, and rewind charge. The camera eases
 along the wider level while keeping the blueprint grid and HUD in place.
+The city sketch includes climbable stair platforms, road markings, animated
+glyphs, walking dust, and drafting particles when objects are collected.
 
 ## Project structure
 

@@ -46,7 +46,11 @@
       { x: 355, y: 339, w: 165, h: 15 },
       { x: 624, y: 263, w: 157, h: 15 },
       { x: 830, y: 399, w: 105, h: 15 },
-      { x: 1008, y: 415, w: 145, h: 15 },
+      { x: 960, y: 465, w: 48, h: 12, stair: true },
+      { x: 1004, y: 437, w: 48, h: 12, stair: true },
+      { x: 1048, y: 409, w: 48, h: 12, stair: true },
+      { x: 1092, y: 381, w: 48, h: 12, stair: true },
+      { x: 1136, y: 353, w: 48, h: 12, stair: true },
       { x: 1200, y: 339, w: 155, h: 15 },
       { x: 1420, y: 263, w: 160, h: 15 },
       { x: 1630, y: 399, w: 120, h: 15 }
@@ -78,6 +82,7 @@
     phase: i * .71
   }));
   const traces = [];
+  const particles = [];
   let running = false;
   let won = false;
   let lastTime = 0;
@@ -90,6 +95,8 @@
   let toastTimer = 0;
   let sceneTime = 0;
   let cameraX = 0;
+  let footstepTimer = 0;
+  let ambientTimer = 0;
 
   function reset() {
     player.x = 48;
@@ -101,9 +108,12 @@
     player.jumpBuffer = 0;
     player.coyoteTimer = 0;
     cameraX = 0;
+    footstepTimer = 0;
+    ambientTimer = 0;
     glyphs.forEach(glyph => { glyph.collected = false; });
     history.length = 0;
     traces.length = 0;
+    particles.length = 0;
     elapsed = 0;
     charge = maxCharge;
     won = false;
@@ -192,6 +202,7 @@
       traces.push({ x: player.x + player.w / 2, y: player.y + player.h, life: .28 });
       if (charge <= 0 || history.length <= 1) rewinding = false;
       updateCamera(dt);
+      updateWorldEffects(dt);
       return;
     }
 
@@ -247,6 +258,7 @@
         player.grounded = false;
         player.jumpBuffer = 0;
         player.coyoteTimer = 0;
+        spawnDraftBurst(player.x + player.w / 2, player.y + player.h - 4, 10);
         showToast("SIGNAL LOST · RECONSTRUCTING");
         break;
       }
@@ -255,6 +267,7 @@
     for (const glyph of glyphs) {
       if (!glyph.collected && Math.hypot(player.x + player.w / 2 - glyph.x, player.y + player.h / 2 - glyph.y) < 31) {
         glyph.collected = true;
+        spawnDraftBurst(glyph.x, glyph.y, 22);
         showToast("GLYPH RECOVERED · " + glyph.symbol);
       }
     }
@@ -274,6 +287,16 @@
     }
 
     updateCamera(dt);
+    if (player.grounded && Math.abs(player.vx) > 40) {
+      footstepTimer += dt;
+      if (footstepTimer >= .17) {
+        footstepTimer = 0;
+        spawnFootstep(player.x + (player.facing < 0 ? player.w : 0), player.y + player.h - 2);
+      }
+    } else {
+      footstepTimer = 0;
+    }
+    updateWorldEffects(dt);
 
     if (!rewinding) {
       history.push(snapshot());
@@ -291,6 +314,69 @@
     const targetX = Math.max(0, Math.min(maxCameraX, player.x + player.w / 2 - W * .42));
     cameraX += (targetX - cameraX) * (1 - Math.exp(-8 * dt));
     if (Math.abs(targetX - cameraX) < .05) cameraX = targetX;
+  }
+
+  function spawnDraftBurst(x, y, count) {
+    const palette = [colors.orange, colors.sage, colors.inkSoft];
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 25 + Math.random() * 105;
+      const lifetime = .35 + Math.random() * .45;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 16,
+        life: lifetime,
+        maxLife: lifetime,
+        size: 1 + Math.random() * 2,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        kind: "draft"
+      });
+    }
+  }
+
+  function spawnFootstep(x, y) {
+    for (let i = 0; i < 3; i++) {
+      const lifetime = .22 + Math.random() * .18;
+      particles.push({
+        x: x + (Math.random() - .5) * 5,
+        y: y + Math.random() * 2,
+        vx: -player.facing * (12 + Math.random() * 20),
+        vy: -12 - Math.random() * 20,
+        life: lifetime,
+        maxLife: lifetime,
+        size: 1 + Math.random() * 1.5,
+        color: i === 0 ? colors.orange : colors.inkSoft,
+        kind: "dust"
+      });
+    }
+  }
+
+  function updateWorldEffects(dt) {
+    ambientTimer += dt;
+    if (ambientTimer >= .32) {
+      ambientTimer = 0;
+      const lifetime = 2 + Math.random() * 1.5;
+      particles.push({
+        x: cameraX + Math.random() * W,
+        y: 30 + Math.random() * 415,
+        vx: (Math.random() - .5) * 10,
+        vy: -5 - Math.random() * 9,
+        life: lifetime,
+        maxLife: lifetime,
+        size: 2 + Math.random() * 4,
+        color: Math.random() > .5 ? colors.sage : colors.inkSoft,
+        kind: "draft"
+      });
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const particle = particles[i];
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.life -= dt;
+      if (particle.life <= 0) particles.splice(i, 1);
+    }
+    if (particles.length > 180) particles.splice(0, particles.length - 180);
   }
 
   function win() {
@@ -353,6 +439,7 @@
     drawGate();
     drawGlyphs();
     drawTraces();
+    drawParticles();
     drawPlayer();
     ctx.restore();
     drawForegroundMarks();
@@ -404,6 +491,12 @@
         for (let px = x + 12; px < x + w; px += 20) {
           ctx.moveTo(px, y + 32); ctx.lineTo(px, y + h - 8);
         }
+        for (let wy = y + 43; wy < y + h - 24; wy += 28) {
+          for (let wx = x + 8; wx + 8 < x + w; wx += 18) {
+            ctx.rect(wx, wy, 8, 12);
+          }
+        }
+        ctx.moveTo(x - 5, y + 22); ctx.lineTo(x + w * .35, y + 8); ctx.lineTo(x + w + 4, y + 22);
         ctx.stroke();
         ctx.strokeStyle = "rgba(56, 55, 47, .18)";
         ctx.beginPath(); ctx.moveTo(x - 20, y + h); ctx.lineTo(x + w + 20, y + h); ctx.stroke();
@@ -430,8 +523,35 @@
       ctx.strokeStyle = "rgba(56, 55, 47, .72)";
       ctx.lineWidth = 1;
       ctx.strokeRect(p.x + .5, p.y + .5, p.w - 1, p.h - 1);
+      if (p.base) {
+        ctx.fillStyle = "rgba(56, 55, 47, .07)";
+        ctx.fillRect(p.x, p.y + 16, p.w, 34);
+        ctx.strokeStyle = "rgba(56, 55, 47, .3)";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y + 16); ctx.lineTo(p.x + p.w, p.y + 16);
+        ctx.moveTo(p.x, p.y + 49); ctx.lineTo(p.x + p.w, p.y + 49);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(189, 91, 60, .46)";
+        ctx.setLineDash([17, 24]);
+        ctx.beginPath(); ctx.moveTo(p.x + 5, p.y + 33); ctx.lineTo(p.x + p.w - 5, p.y + 33); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(56, 55, 47, .55)";
+        ctx.font = "7px 'DM Mono', monospace";
+        for (let x = p.x + 34; x < p.x + p.w; x += 300) {
+          ctx.fillText("ROAD / UNFINISHED", x, p.y + 46);
+        }
+      } else if (p.stair) {
+        ctx.fillStyle = "rgba(56, 55, 47, .14)";
+        ctx.fillRect(p.x, p.y + p.h - 3, p.w, 3);
+        ctx.strokeStyle = "rgba(56, 55, 47, .32)";
+        ctx.beginPath();
+        for (let x = p.x + 8; x < p.x + p.w; x += 12) {
+          ctx.moveTo(x, p.y + 4); ctx.lineTo(x, p.y + p.h - 2);
+        }
+        ctx.stroke();
+      }
       ctx.strokeStyle = "rgba(56, 55, 47, .2)";
-      for (let x = p.x + 8; x < p.x + p.w; x += 18) {
+      for (let x = p.x + 8; !p.base && !p.stair && x < p.x + p.w; x += 18) {
         ctx.beginPath(); ctx.moveTo(x, p.y + 6); ctx.lineTo(x + 7, p.y + 6); ctx.stroke();
       }
     }
@@ -505,13 +625,34 @@
     }
   }
 
+  function drawParticles() {
+    for (const particle of particles) {
+      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      if (particle.kind === "draft") {
+        ctx.strokeStyle = particle.color;
+        ctx.lineWidth = particle.size > 3 ? 1 : .7;
+        ctx.beginPath();
+        ctx.moveTo(particle.x, particle.y);
+        ctx.lineTo(particle.x + particle.size * 1.8, particle.y - particle.size * .55);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function drawPlayer() {
     const x = player.x + player.w / 2;
     const y = player.y + player.h / 2;
     const moving = Math.abs(player.vx) > 0;
     const step = moving && player.grounded && !reducedMotion ? Math.sin(sceneTime * 13) * 1.5 : 0;
+    const bob = moving && player.grounded && !reducedMotion ? Math.abs(Math.sin(sceneTime * 13)) : 0;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y - bob);
     ctx.scale(player.facing, 1);
     if (rewinding) ctx.globalAlpha = .68;
 
