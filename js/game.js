@@ -8,6 +8,8 @@
   const message = document.querySelector("#game-message");
   const menuScreens = [...document.querySelectorAll(".menu-screen")];
   const reducedMotionInput = document.querySelector("#reduced-motion");
+  const draftHint = document.querySelector("#draft-hint");
+  const drawCount = document.querySelector("#draw-count");
   const statusLabel = document.querySelector("#status-label");
   const status = document.querySelector(".system-status");
   const timeReadout = document.querySelector("#time-readout");
@@ -37,6 +39,7 @@
   };
   const fixedStep = 1 / 60;
   const maxFrameDelta = 0.1;
+  const maxDraftPlatforms = 6;
   const gravity = 1450;
   const level = {
     width: 1800,
@@ -97,6 +100,9 @@
   let cameraX = 0;
   let footstepTimer = 0;
   let ambientTimer = 0;
+  let draftMode = false;
+  let draftStart = null;
+  let draftCurrent = null;
 
   function reset() {
     player.x = 48;
@@ -110,7 +116,15 @@
     cameraX = 0;
     footstepTimer = 0;
     ambientTimer = 0;
+    draftMode = false;
+    draftStart = null;
+    draftCurrent = null;
+    canvas.classList.remove("draft-mode");
+    draftHint.classList.remove("visible");
     glyphs.forEach(glyph => { glyph.collected = false; });
+    for (let i = platforms.length - 1; i >= 0; i--) {
+      if (platforms[i].custom) platforms.splice(i, 1);
+    }
     history.length = 0;
     traces.length = 0;
     particles.length = 0;
@@ -155,6 +169,7 @@
     rewinding = false;
     keys.clear();
     player.jumpBuffer = 0;
+    setDraftMode(false, false);
     currentScreen = screenName;
     menuScreens.forEach(screen => {
       const active = screen.dataset.screen === screenName;
@@ -409,6 +424,8 @@
     chargeBar.style.width = percent + "%";
     chargeBar.style.background = percent < 25 ? colors.orange : "";
     chargeLabel.textContent = percent + "%";
+    const drawnCount = platforms.filter(platform => platform.custom).length;
+    drawCount.textContent = `${drawnCount}/${maxDraftPlatforms}`;
     coordX.textContent = String(Math.round(player.x)).padStart(3, "0");
     coordY.textContent = String(Math.round(player.y)).padStart(3, "0");
   }
@@ -421,6 +438,55 @@
   }
 
   function hideToast() { toast.classList.remove("show"); }
+
+  function setDraftMode(enabled, announce) {
+    draftMode = enabled;
+    draftStart = null;
+    draftCurrent = null;
+    canvas.classList.toggle("draft-mode", enabled);
+    draftHint.classList.toggle("visible", enabled);
+    if (announce) showToast(enabled ? "REDRAW MODE · DRAG A LINE" : "REDRAW MODE OFF");
+  }
+
+  function pointerToWorld(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * W / bounds.width + cameraX,
+      y: (event.clientY - bounds.top) * H / bounds.height
+    };
+  }
+
+  function placeDraftPlatform(startPoint, endPoint) {
+    const dx = endPoint.x - startPoint.x;
+    const length = Math.abs(dx);
+    if (Math.abs(endPoint.y - startPoint.y) > 42) {
+      showToast("KEEP THE PLATFORM LINE LEVEL");
+      return;
+    }
+    if (length < 54) {
+      showToast("LINE TOO SHORT · DRAW A LITTLE FURTHER");
+      return;
+    }
+    if (length > 260) {
+      showToast("LINE TOO LONG · MAX 260");
+      return;
+    }
+    if (platforms.filter(platform => platform.custom).length >= maxDraftPlatforms) {
+      showToast("DRAFT LIMIT REACHED · 6 LINES");
+      return;
+    }
+
+    const x = Math.min(startPoint.x, endPoint.x);
+    const y = Math.round(((startPoint.y + endPoint.y) / 2) / 12) * 12;
+    if (x < 0 || x + length > level.width || y < 160 || y > 460) {
+      showToast("LINE OUTSIDE THE BUILDABLE FIELD");
+      return;
+    }
+    platforms.push({ x, y, w: length, h: 12, custom: true });
+    spawnDraftBurst(x + length / 2, y, 14);
+    updateHud();
+    showToast("ARCHITECTURE REDRAWN");
+  }
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
@@ -435,6 +501,7 @@
     ctx.translate(-cameraX, 0);
     drawBlueprintBackdrop();
     drawPlatforms();
+    drawDraftPreview();
     drawHazards();
     drawGate();
     drawGlyphs();
@@ -516,11 +583,11 @@
 
   function drawPlatforms() {
     for (const p of platforms) {
-      ctx.fillStyle = p.base ? "#ded6c2" : colors.sageLight;
+      ctx.fillStyle = p.custom ? "#e5d7ba" : p.base ? "#ded6c2" : colors.sageLight;
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = p.base ? colors.sage : "#8e9c82";
+      ctx.fillStyle = p.custom ? colors.orange : p.base ? colors.sage : "#8e9c82";
       ctx.fillRect(p.x, p.y, p.w, 2);
-      ctx.strokeStyle = "rgba(56, 55, 47, .72)";
+      ctx.strokeStyle = p.custom ? colors.orange : "rgba(56, 55, 47, .72)";
       ctx.lineWidth = 1;
       ctx.strokeRect(p.x + .5, p.y + .5, p.w - 1, p.h - 1);
       if (p.base) {
@@ -540,21 +607,40 @@
         for (let x = p.x + 34; x < p.x + p.w; x += 300) {
           ctx.fillText("ROAD / UNFINISHED", x, p.y + 46);
         }
-      } else if (p.stair) {
+      } else if (p.stair || p.custom) {
         ctx.fillStyle = "rgba(56, 55, 47, .14)";
         ctx.fillRect(p.x, p.y + p.h - 3, p.w, 3);
-        ctx.strokeStyle = "rgba(56, 55, 47, .32)";
+        ctx.strokeStyle = p.custom ? "rgba(189, 91, 60, .5)" : "rgba(56, 55, 47, .32)";
         ctx.beginPath();
-        for (let x = p.x + 8; x < p.x + p.w; x += 12) {
+        for (let x = p.x + 8; x < p.x + p.w; x += p.custom ? 18 : 12) {
           ctx.moveTo(x, p.y + 4); ctx.lineTo(x, p.y + p.h - 2);
         }
         ctx.stroke();
       }
       ctx.strokeStyle = "rgba(56, 55, 47, .2)";
-      for (let x = p.x + 8; !p.base && !p.stair && x < p.x + p.w; x += 18) {
+      for (let x = p.x + 8; !p.base && !p.stair && !p.custom && x < p.x + p.w; x += 18) {
         ctx.beginPath(); ctx.moveTo(x, p.y + 6); ctx.lineTo(x + 7, p.y + 6); ctx.stroke();
       }
     }
+  }
+
+  function drawDraftPreview() {
+    if (!draftMode || !draftStart || !draftCurrent) return;
+    ctx.save();
+    ctx.strokeStyle = colors.orange;
+    ctx.fillStyle = colors.orange;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(draftStart.x, draftStart.y);
+    ctx.lineTo(draftCurrent.x, draftCurrent.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(draftStart.x, draftStart.y, 4, 0, Math.PI * 2);
+    ctx.arc(draftCurrent.x, draftCurrent.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   function drawHazards() {
@@ -795,11 +881,41 @@
     startNewGame();
   });
 
+  canvas.addEventListener("pointerdown", event => {
+    if (!running || !draftMode) return;
+    event.preventDefault();
+    draftStart = pointerToWorld(event);
+    draftCurrent = draftStart;
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (draftMode) draftCurrent = pointerToWorld(event);
+  });
+  canvas.addEventListener("pointerup", event => {
+    if (!draftStart || !draftMode) return;
+    const endPoint = pointerToWorld(event);
+    const startPoint = draftStart;
+    draftStart = null;
+    draftCurrent = null;
+    placeDraftPlatform(startPoint, endPoint);
+  });
+  canvas.addEventListener("pointercancel", () => {
+    draftStart = null;
+    draftCurrent = null;
+  });
+  canvas.addEventListener("contextmenu", event => {
+    if (draftMode) event.preventDefault();
+  });
+
   window.addEventListener("keydown", event => {
     const key = event.key.toLowerCase();
     if (key === "escape") {
       if (running) showMenu("home");
       else if (currentScreen !== "home") showMenu("home");
+      return;
+    }
+    if (key === "q" && running) {
+      setDraftMode(!draftMode, true);
       return;
     }
     if (running && ["arrowleft", "arrowright", "arrowup", " "].includes(key)) event.preventDefault();

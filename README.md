@@ -13,6 +13,7 @@ Open `index.html` in a modern browser. No build step or external assets are requ
 - **A / D** or **← / →** — move
 - **Space / W / ↑** — jump
 - **Hold R** — rewind your recent movement
+- **Q**, then click/touch-drag — draw a horizontal platform (54–260 units); draw several at different heights to make stairs
 - Collect all three glyphs, then reach the chronogate.
 - **☰** — open the menu; **↻** — restart the sector.
 
@@ -20,7 +21,8 @@ The settings menu includes a reduced-motion option. The gameplay HUD tracks the
 current objective, collected glyphs, jump, and rewind charge. The camera eases
 along the wider level while keeping the blueprint grid and HUD in place.
 The city sketch includes climbable stair platforms, road markings, animated
-glyphs, walking dust, and drafting particles when objects are collected.
+glyphs, walking dust, and drafting particles when objects are collected. Redraw
+supports up to six custom platforms per run.
 
 ## Project structure
 

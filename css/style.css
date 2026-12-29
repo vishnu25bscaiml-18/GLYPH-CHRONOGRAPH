@@ -73,7 +73,26 @@ h1 em, .message-card h2 em { color: var(--orange); font-style: italic; }
 .run-time span { color: var(--orange); }
 .canvas-wrap { position: relative; overflow: hidden; background: #eee8d8; }
 canvas { display: block; width: 100%; height: auto; aspect-ratio: 25 / 14; }
+canvas.draft-mode { cursor: crosshair; touch-action: none; }
 .screen-vignette { pointer-events: none; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(63, 54, 41, .07)); }
+.draft-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 2;
+  padding: 7px 10px;
+  border: 1px solid rgba(189, 91, 60, .45);
+  background: rgba(244, 239, 226, .92);
+  color: var(--orange);
+  font: 8px var(--mono);
+  letter-spacing: .08em;
+  opacity: 0;
+  transform: translate(-50%, -5px);
+  transition: opacity .16s ease, transform .16s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.draft-hint.visible { opacity: 1; transform: translate(-50%, 0); }
 .game-message {
   position: absolute;
   inset: 0;
@@ -233,6 +252,7 @@ button.level-card:hover { border-color: var(--sage); background: rgba(120, 138, 
 .ability-chip { display: flex; align-items: center; gap: 4px; color: #625e53; font: 7px var(--mono); }
 .ability-chip kbd { padding: 3px 4px; border: 1px solid rgba(48, 47, 42, .25); background: rgba(255, 255, 255, .25); color: var(--sage); font: 7px var(--mono); }
 .ability-chip b { font-weight: 400; }
+.draw-count { color: var(--orange); font: 7px var(--mono); white-space: nowrap; }
 .rewind-readout { min-width: 65px; display: flex; align-items: center; gap: 6px; flex: 1; }
 .charge-track { width: min(130px, 20vw); height: 3px; background: #d0c8b6; }
 .charge-track span { display: block; width: 100%; height: 100%; background: var(--sage); transition: width .1s linear; }
@@ -261,6 +281,7 @@ button.level-card:hover { border-color: var(--sage); background: rgba(120, 138, 
 }
 .movement-icon { font-size: 8px; }
 .rewind-icon { font-size: 17px; }
+.draw-icon { color: var(--orange); font-size: 17px; }
 .control-group b { display: block; color: #48463e; font: 9px var(--mono); letter-spacing: .05em; }
 .control-group small { display: block; margin-top: 4px; color: #777366; font-size: 9px; }
 .footer-note { margin-left: auto; color: #8c8677; font-size: 8px; letter-spacing: .12em; }
@@ -283,6 +304,7 @@ button.level-card:hover { border-color: var(--sage); background: rgba(120, 138, 
   .objective-panel { flex: 1 1 54%; }
   .glyph-progress { flex: 1 1 32%; gap: 7px; }
   .ability-panel { flex: 1 1 64%; }
+  .ability-row { flex-wrap: wrap; gap: 6px; }
   .game-actions { flex: 0 0 auto; }
   .bottom-label { font-size: 7px; }
   .glyph-slots { gap: 3px; }
