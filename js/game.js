@@ -18,6 +18,15 @@
 
   const W = 1000;
   const H = 560;
+  const colors = {
+    paper: "#eee8d8",
+    paperShade: "#e5ddcb",
+    ink: "#38372f",
+    inkSoft: "#726d5e",
+    sage: "#788a70",
+    sageLight: "#a9b49a",
+    orange: "#bd5b3c"
+  };
   const fixedStep = 1 / 60;
   const maxFrameDelta = 0.1;
   const gravity = 1450;
@@ -224,7 +233,7 @@
     glyphSlots.forEach((slot, index) => slot.classList.toggle("collected", glyphs[index].collected));
     const percent = Math.round(charge / maxCharge * 100);
     chargeBar.style.width = percent + "%";
-    chargeBar.style.background = percent < 25 ? "#f08c76" : "";
+    chargeBar.style.background = percent < 25 ? colors.orange : "";
     chargeLabel.textContent = percent + "%";
     coordX.textContent = String(Math.round(player.x)).padStart(3, "0");
     coordY.textContent = String(Math.round(player.y)).padStart(3, "0");
@@ -242,8 +251,8 @@
   function draw() {
     ctx.clearRect(0, 0, W, H);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, "#0b2029");
-    sky.addColorStop(1, "#0a1921");
+    sky.addColorStop(0, colors.paper);
+    sky.addColorStop(1, colors.paperShade);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
     drawBlueprintGrid();
@@ -262,11 +271,11 @@
     ctx.save();
     ctx.lineWidth = 1;
     for (let x = 20; x < W; x += 40) {
-      ctx.strokeStyle = x % 200 === 20 ? "rgba(110, 201, 198, .105)" : "rgba(110, 201, 198, .045)";
+      ctx.strokeStyle = x % 200 === 20 ? "rgba(67, 64, 54, .12)" : "rgba(67, 64, 54, .055)";
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
     }
     for (let y = 13; y < H; y += 40) {
-      ctx.strokeStyle = y % 200 === 13 ? "rgba(110, 201, 198, .105)" : "rgba(110, 201, 198, .045)";
+      ctx.strokeStyle = y % 200 === 13 ? "rgba(67, 64, 54, .12)" : "rgba(67, 64, 54, .055)";
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
     ctx.restore();
@@ -275,14 +284,14 @@
   function drawStars() {
     for (const star of stars) {
       const alpha = .2 + (Math.sin(sceneTime * .9 + star.phase) + 1) * .22;
-      ctx.fillStyle = `rgba(150, 232, 213, ${alpha})`;
+      ctx.fillStyle = `rgba(120, 138, 112, ${alpha * .65})`;
       ctx.fillRect(star.x, star.y, star.r, star.r);
     }
   }
 
   function drawBlueprintBackdrop() {
     ctx.save();
-    ctx.strokeStyle = "rgba(104, 221, 207, .13)";
+    ctx.strokeStyle = "rgba(56, 55, 47, .34)";
     ctx.lineWidth = 1;
     const towers = [
       [67, 340, 90, 153], [302, 196, 74, 297], [542, 269, 88, 224],
@@ -290,21 +299,24 @@
     ];
     for (const [x, y, w, h] of towers) {
       ctx.strokeRect(x, y, w, h);
+      ctx.strokeStyle = "rgba(56, 55, 47, .16)";
+      ctx.strokeRect(x + 1.5, y - .8, w - 1, h + 1);
+      ctx.strokeStyle = "rgba(56, 55, 47, .34)";
       ctx.beginPath();
       ctx.moveTo(x, y + 22); ctx.lineTo(x + w, y + 22);
       for (let px = x + 12; px < x + w; px += 20) {
         ctx.moveTo(px, y + 32); ctx.lineTo(px, y + h - 8);
       }
       ctx.stroke();
-      ctx.strokeStyle = "rgba(104, 221, 207, .07)";
+      ctx.strokeStyle = "rgba(56, 55, 47, .18)";
       ctx.beginPath(); ctx.moveTo(x - 20, y + h); ctx.lineTo(x + w + 20, y + h); ctx.stroke();
-      ctx.strokeStyle = "rgba(104, 221, 207, .13)";
+      ctx.strokeStyle = "rgba(56, 55, 47, .34)";
     }
-    ctx.strokeStyle = "rgba(104, 221, 207, .2)";
+    ctx.strokeStyle = "rgba(189, 91, 60, .4)";
     ctx.setLineDash([2, 8]);
     ctx.beginPath(); ctx.moveTo(0, 360); ctx.lineTo(1000, 360); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(130, 194, 187, .5)";
+    ctx.fillStyle = "rgba(56, 55, 47, .62)";
     ctx.font = "8px 'DM Mono', monospace";
     ctx.fillText("ELEVATION  /  -07.04", 26, 30);
     ctx.fillText("CHRONO-FIELD  /  ACTIVE", 831, 30);
@@ -313,14 +325,14 @@
 
   function drawPlatforms() {
     for (const p of platforms) {
-      ctx.fillStyle = p.base ? "#102a32" : "#16373d";
+      ctx.fillStyle = p.base ? "#ded6c2" : colors.sageLight;
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = p.base ? "#4ab9ac" : "#66e4d1";
+      ctx.fillStyle = p.base ? colors.sage : "#8e9c82";
       ctx.fillRect(p.x, p.y, p.w, 2);
-      ctx.strokeStyle = "rgba(122, 224, 206, .24)";
+      ctx.strokeStyle = "rgba(56, 55, 47, .72)";
       ctx.lineWidth = 1;
       ctx.strokeRect(p.x + .5, p.y + .5, p.w - 1, p.h - 1);
-      ctx.strokeStyle = "rgba(140, 223, 207, .08)";
+      ctx.strokeStyle = "rgba(56, 55, 47, .2)";
       for (let x = p.x + 8; x < p.x + p.w; x += 18) {
         ctx.beginPath(); ctx.moveTo(x, p.y + 6); ctx.lineTo(x + 7, p.y + 6); ctx.stroke();
       }
@@ -329,14 +341,14 @@
 
   function drawHazards() {
     for (const h of hazards) {
-      ctx.fillStyle = "rgba(239, 117, 105, .13)";
+      ctx.fillStyle = "rgba(189, 91, 60, .1)";
       ctx.fillRect(h.x, h.y, h.w, h.h);
-      ctx.strokeStyle = "rgba(243, 137, 120, .73)";
+      ctx.strokeStyle = "rgba(160, 72, 47, .85)";
       ctx.lineWidth = 1;
       for (let x = h.x; x < h.x + h.w; x += 13) {
         ctx.beginPath(); ctx.moveTo(x, h.y + h.h); ctx.lineTo(x + 6, h.y + 3); ctx.lineTo(x + 12, h.y + h.h); ctx.stroke();
       }
-      ctx.fillStyle = "#f08c76";
+      ctx.fillStyle = colors.orange;
       ctx.fillRect(h.x, h.y + h.h - 2, h.w, 2);
     }
   }
@@ -346,18 +358,18 @@
     const pulse = (Math.sin(sceneTime * 3) + 1) / 2;
     ctx.save();
     ctx.translate(gate.x, gate.y);
-    ctx.strokeStyle = ready ? `rgba(211, 242, 122, ${.55 + pulse * .4})` : "rgba(104, 221, 207, .4)";
+    ctx.strokeStyle = ready ? `rgba(189, 91, 60, ${.65 + pulse * .3})` : "rgba(56, 55, 47, .54)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, gate.h); ctx.lineTo(0, 13); ctx.quadraticCurveTo(0, 0, gate.w / 2, 0);
     ctx.quadraticCurveTo(gate.w, 0, gate.w, 13); ctx.lineTo(gate.w, gate.h);
     ctx.stroke();
-    ctx.strokeStyle = ready ? `rgba(211, 242, 122, ${.13 + pulse * .1})` : "rgba(104, 221, 207, .06)";
-    ctx.fillStyle = ready ? "rgba(211, 242, 122, .09)" : "rgba(104, 221, 207, .035)";
+    ctx.strokeStyle = ready ? `rgba(189, 91, 60, ${.2 + pulse * .13})` : "rgba(56, 55, 47, .14)";
+    ctx.fillStyle = ready ? "rgba(189, 91, 60, .08)" : "rgba(120, 138, 112, .09)";
     ctx.fillRect(4, 14, gate.w - 8, gate.h - 14);
     ctx.beginPath(); ctx.arc(gate.w / 2, 37, 7 + pulse * 2, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(gate.w / 2, 14); ctx.lineTo(gate.w / 2, gate.h - 6); ctx.stroke();
-    ctx.fillStyle = ready ? "#d3f27a" : "#658f8c";
+    ctx.fillStyle = ready ? colors.orange : colors.inkSoft;
     ctx.font = "8px 'DM Mono', monospace";
     ctx.textAlign = "center";
     ctx.fillText(ready ? "OPEN" : "LOCK", gate.w / 2, gate.h + 13);
@@ -371,15 +383,15 @@
       const y = glyph.y + bob;
       const glow = .18 + (Math.sin(sceneTime * 3 + glyph.y) + 1) * .08;
       ctx.save();
-      ctx.shadowColor = "#d3f27a";
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = `rgba(211, 242, 122, ${glow})`;
+      ctx.shadowColor = colors.orange;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = `rgba(189, 91, 60, ${glow})`;
       ctx.beginPath(); ctx.arc(glyph.x, y, 16, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = "#d3f27a";
+      ctx.strokeStyle = colors.orange;
       ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(glyph.x, y, 11, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = "#e9f8b5";
+      ctx.fillStyle = colors.ink;
       ctx.font = "15px 'Space Grotesk', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -390,7 +402,7 @@
 
   function drawTraces() {
     for (const trace of traces) {
-      ctx.fillStyle = `rgba(102, 228, 209, ${trace.life * 1.5})`;
+      ctx.fillStyle = `rgba(189, 91, 60, ${trace.life * 1.3})`;
       ctx.beginPath(); ctx.arc(trace.x, trace.y, 3 * trace.life, 0, Math.PI * 2); ctx.fill();
     }
   }
@@ -403,19 +415,19 @@
     ctx.save();
     ctx.translate(x, y);
     if (rewinding) ctx.globalAlpha = .68;
-    ctx.shadowColor = rewinding ? "#66e4d1" : "#a8f3dc";
-    ctx.shadowBlur = 17;
-    ctx.fillStyle = "#d6f4df";
+    ctx.shadowColor = rewinding ? colors.orange : colors.sage;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = colors.sageLight;
     ctx.fillRect(-8, -12, 16, 24);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = "#14363a";
+    ctx.fillStyle = colors.ink;
     ctx.fillRect(-4, -7, 8, 5);
-    ctx.fillStyle = "#66e4d1";
+    ctx.fillStyle = colors.orange;
     ctx.fillRect(player.facing * 1, -6, 3, 3);
-    ctx.fillStyle = "#b0e6d5";
+    ctx.fillStyle = colors.sage;
     ctx.fillRect(-7, 11, 5, 7 + step);
     ctx.fillRect(2, 11, 5, 7 - step);
-    ctx.strokeStyle = "rgba(170, 241, 220, .8)";
+    ctx.strokeStyle = "rgba(56, 55, 47, .85)";
     ctx.lineWidth = 1;
     ctx.strokeRect(-11, -16, 22, 35);
     ctx.restore();
@@ -423,12 +435,12 @@
 
   function drawForegroundMarks() {
     ctx.save();
-    ctx.strokeStyle = "rgba(145, 210, 199, .35)";
+    ctx.strokeStyle = "rgba(56, 55, 47, .5)";
     ctx.lineWidth = 1;
     for (const [x, y, dirX, dirY] of [[17, 17, 1, 1], [983, 17, -1, 1], [17, 543, 1, -1], [983, 543, -1, -1]]) {
       ctx.beginPath(); ctx.moveTo(x + dirX * 13, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dirY * 13); ctx.stroke();
     }
-    ctx.fillStyle = "rgba(139, 195, 190, .55)";
+    ctx.fillStyle = "rgba(56, 55, 47, .72)";
     ctx.font = "8px 'DM Mono', monospace";
     ctx.fillText("FIG. 07 — TEMPORAL PLATFORM", 25, 532);
     ctx.restore();
